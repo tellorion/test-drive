@@ -35,7 +35,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
  fetch("assets/v4-atlas.b64?v=4")
    .then(function(response){if(!response.ok)throw Error("atlas HTTP "+response.status);return response.text()})
    .then(function(b64){
-     artAtlas.onload=function(){artReady=true;prepareWingLayer()};
+     artAtlas.onload=function(){artReady=true};
      artAtlas.onerror=function(){console.warn("Impossible de décoder les graphismes V4")};
      artAtlas.src="data:image/avif;base64,"+b64.trim();
    })
@@ -142,41 +142,25 @@ function mountainLayer(base,shade,amp,offset){
 }
 
 
-function prepareWingLayer(){
- var wing=document.createElement("canvas");wing.width=136;wing.height=83;
- var wg=wing.getContext("2d");
- wg.beginPath();wg.moveTo(27,17);
- wg.bezierCurveTo(48,10,74,15,94,33);
- wg.quadraticCurveTo(103,39,102,52);
- wg.quadraticCurveTo(95,62,84,62);
- wg.quadraticCurveTo(65,58,52,54);
- wg.quadraticCurveTo(48,35,27,17);
- wg.closePath();wg.clip();
- wg.drawImage(artAtlas,0,361,136,83,0,0,136,83);
- wingLayer=wing;
-}
+
+/*
+ * V6.2: Use the complete painted frames. The detached wing was caused by
+ * rotating a clipped piece from another pose on top of the idle dragon.
+ * Whole-frame animation guarantees the wing belongs to the dragon.
+ *
+ * The art was painted with the dragon's head at different coordinates,
+ * so each pose is registered to the same eye position.
+ */
 function drawSmoothDragon(){
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
- var px=bird.x-fullW*.49,py=bird.y-fullH*.5+Math.sin(t*4)*1.2;
- g.save();
- // Always paint the gliding body fully opaque; never blend whole creatures.
- g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
- if(wingActive&&wingLayer){
-   var opacity=Math.max(0,Math.min(1,wingPhase*14,(1-wingPhase)*8));
-   g.save();
-   g.globalAlpha=opacity;
-   g.translate(px+fullW*99/136,py+fullH*42/83);
-   g.rotate(wingAngle);
-   g.drawImage(wingLayer,-fullW*99/136,-fullH*42/83,fullW,fullH);
-   g.restore();
-   // The head and eye never move when the wing flaps.
-   g.save();g.beginPath();
-   g.rect(px+fullW*93/136,py+fullH*31/83,fullW*43/136,fullH*48/83);
-   g.clip();
-   g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
-   g.restore();
- }
- g.restore();
+ var frameOrder=[2,1,0,1,2,3,2]; // neutral / up / down / neutral
+ var step=wingActive?Math.min(frameOrder.length-1,Math.floor(wingPhase*frameOrder.length)):0;
+ var pose=frameOrder[step];
+ var sourceX=(pose%2)*141,sourceY=pose<2?361:448;
+ var eyesX=[126,120,126,120],eyesY=[59,59,39,34];
+ var px=bird.x-fullW*.49+(126-eyesX[pose])*fullW/136;
+ var py=bird.y-fullH*.5+(39-eyesY[pose])*fullH/83+Math.sin(t*4)*1.2;
+ g.drawImage(artAtlas,sourceX,sourceY,136,83,px,py,fullW,fullH);
 }
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.

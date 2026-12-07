@@ -1,5 +1,13 @@
 # Premier vol 🐉
 
+## V5 — animation et proportions (7 décembre 2026)
+- Le dragon jouable est plus grand et rendu plus haut pour être moins effilé.
+- Animation : cycle de six positions ordonnées à partir des quatre poses dessinées, avec transitions en fondu entre poses (les illustrations individuelles sont encore les quatre poses originales).
+- Falaises : le jeu conserve leur **rapport largeur/hauteur**, en faisant varier leur position et en laissant le canvas les recadrer, au lieu de les étirer.
+- Le décor de fond est également cadré sans étirement.
+- **Important :** cette mise à jour utilise encore la planche illustrée V4 déjà hébergée (`assets/v4-atlas.b64`). L'atlas V5 haute résolution préparé localement n'a pas encore été transféré dans le dépôt.
+- Objectif test : 8 obstacles ; le cadeau et le skin chat-dragon sont provisoires.
+
 ## V4 — graphismes illustrés (7 décembre 2026)
 - Décor maritime au coucher du soleil, arches rocheuses et falaises nordiques.
 - Deux obstacles en pierre moussus, dessinés séparément du fond.

@@ -167,8 +167,9 @@ function drawIllustrated(){
      g.globalAlpha=alpha;
      g.drawImage(artAtlas,sourceX,sourceY,136,83,px,py,fullW,fullH);
    }
-   g.save();wingFrame(first,1);
-   if(second!==first && part>.08)wingFrame(second,.72*(part-.08)/.92);
+   var mix=Math.max(0,Math.min(1,(part-.08)/.92));
+   g.save();wingFrame(first,1-mix);
+   if(second!==first && mix>0)wingFrame(second,mix);
    g.restore();
  }else{
    // The unlocked cat is still the V4 placeholder until its own artwork exists.

@@ -73,9 +73,9 @@ function moveWings(dt){
  if(!wingActive){wingAngle=-0.55;return}
  wingPhase=Math.min(1,wingPhase+dt/0.38);
  var progress=wingPhase;
- if(progress<0.27)wingAngle=wingEase(wingStartAngle,-0.07,progress/0.27);
- else if(progress<0.59)wingAngle=wingEase(-0.07,-1.14,(progress-0.27)/0.32);
- else wingAngle=wingEase(-1.14,-0.55,(progress-0.59)/0.41);
+ if(progress<0.27)wingAngle=wingEase(wingStartAngle,0.18,progress/0.27);
+ else if(progress<0.59)wingAngle=wingEase(0.18,-0.82,(progress-0.27)/0.32);
+ else wingAngle=wingEase(-0.82,-0.55,(progress-0.59)/0.41);
  if(progress>=1){wingAngle=-0.55;wingActive=false}
 }
 function tick(dt){t+=dt;moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;

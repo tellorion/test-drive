@@ -51,12 +51,23 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
      artAtlas.src="data:image/avif;base64,"+b64.trim();
    })
    .catch(function(err){console.warn("Illustrations V4 indisponibles, retour aux dessins V3",err)});
+ // A larger standalone backdrop avoids upscaling the tiny V4 background.
+ fetch("assets/v7-background.b64?v=7")
+   .then(function(r){if(!r.ok)throw Error("background HTTP "+r.status);return r.text()})
+   .then(function(encoded){
+     var picture=new Image();
+     picture.onload=function(){bgHiRes=picture};
+     picture.onerror=function(){console.warn("Fond V7 invalide, ancien fond conservé")};
+     picture.src="data:image/avif;base64,"+encoded.trim();
+   })
+   .catch(function(err){console.warn("Fond V7 indisponible",err)});
+
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,bgHiRes=null,cliffHiRes=null,dragonHiRes=null;
 var bird={x:110,y:330,dy:0,r:19};
-function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
+function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
 function show(html){panel.innerHTML=html;overlay.classList.remove("hidden");overlay.classList.remove("rewarding")}
 function dismiss(){overlay.classList.add("hidden")}
@@ -302,10 +313,20 @@ function drawLanding(){
 }
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.
- var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
- var drift=Math.sin(t*.15)*Math.min(1.8,(193-cropW)/4);
- var sx=(193-cropW)/2+drift,sy=(344-cropH)/2;
- g.drawImage(artAtlas,sx,sy,cropW,cropH,0,0,W,H);drawParallax();
+ if(bgHiRes){
+   var sw=bgHiRes.width,sh=bgHiRes.height;
+   var scale=Math.max(W/sw,H/sh),cropW=W/scale,cropH=H/scale;
+   var drift=Math.sin(t*.15)*Math.min(4,(sw-cropW)/4);
+   var sx=Math.max(0,Math.min(sw-cropW,(sw-cropW)/2+drift));
+   var sy=(sh-cropH)/2;
+   g.drawImage(bgHiRes,sx,sy,cropW,cropH,0,0,W,H);
+ }else{
+   var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
+   var drift=Math.sin(t*.15)*Math.min(1.8,(193-cropW)/4);
+   var sx=(193-cropW)/2+drift,sy=(344-cropH)/2;
+   g.drawImage(artAtlas,sx,sy,cropW,cropH,0,0,W,H);
+ }
+ drawParallax();
  // Gentle surface shimmer over the painted sea.
  g.save();g.strokeStyle="#ffffff36";g.lineWidth=1.2;
  for(var j=0;j<7;j++){

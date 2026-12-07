@@ -1,5 +1,14 @@
 # Premier vol 🐉
 
+## V4 — graphismes illustrés (7 décembre 2026)
+- Décor maritime au coucher du soleil, arches rocheuses et falaises nordiques.
+- Deux obstacles en pierre moussus, dessinés séparément du fond.
+- Dragon noir animé avec quatre positions d'ailes, qui reste horizontal.
+- Une petite planche d'images compressée dans `assets/v4-atlas.b64`, chargée en AVIF sur les navigateurs modernes. Si l'image ne peut pas être chargée, les dessins V3 restent disponibles.
+- La mécanique de vol, l'objectif de **8 obstacles pour les tests**, le cadeau provisoire et le skin chat-dragon sont conservés.
+- Les collisions restent volontairement plus indulgentes que la silhouette des falaises.
+
+
 Prototype de mini-jeu pour le calendrier de l'Avent, inspiré d'un premier vol de dragon et du fonctionnement de Flappy Bird.
 
 ## Jouer

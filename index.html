@@ -116,7 +116,7 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
    })
    .catch(function(e){console.warn("Dragon rig indisponible",e)});
  // A larger standalone backdrop avoids upscaling the tiny V4 background.
- fetch("assets/v7-background.b64?v=7")
+ fetch("assets/v7.5-background.b64?v=7.5")
    .then(function(r){if(!r.ok)throw Error("background HTTP "+r.status);return r.text()})
    .then(function(encoded){
      var picture=new Image();
@@ -393,12 +393,12 @@ function drawHiResRigDragon(){
  g.save();
  // Far wing is behind the torso and slightly smaller for perspective.
  g.globalAlpha=.58;
- wingAt(197,105,wingAngle*.78-.10,.82,.80);
+ wingAt(197,105,wingAngle*.80-.12,.83,.83);
  g.globalAlpha=1;
  // The body, tail, paws and eyes never change frames or jitter.
  g.drawImage(image,0,0,280,180,px,py,fullW,fullH);
  // Near wing is the only foreground moving component.
- wingAt(190,116,wingAngle,1,1);
+ wingAt(190,116,wingAngle*1.03-.02,1.025,1.055);
  // Repaint the stable face over the wing root to hide any seam.
  g.drawImage(image,560,0,280,180,px,py,fullW,fullH);
  g.restore();
@@ -489,6 +489,11 @@ function drawIllustratedRock(p){
  var variant=p.kind||0;
  var width=Math.min(158,Math.max(127,W*.395))*(1+[-.045,.02,-.005,-.025][variant]);
  var centerX=p.x+32,flipped=(variant%2)===1;
+ // Keep the image scale and height unchanged (the scene still crops its
+ // top/bottom); trim 5% from either side rather than stretching artwork.
+ var visibleWidth=width*.90;
+ g.save();
+ g.beginPath();g.rect(centerX-visibleWidth/2,-50,visibleWidth,H+100);g.clip();
  if(cliffHiRes){
    // Four different combinations of two hanging and two standing cliffs.
    // Each illustration keeps its original aspect ratio.
@@ -530,6 +535,7 @@ function drawIllustratedRock(p){
    piece(197,1,170,p.top-topH+5,topH);
    piece(197,176,169,p.bottom-5,botH);
  }
+ g.restore();
  if(p.flag)drawBanner(centerX+(flipped?-width*.14:width*.14),p.bottom-3,flipped?-1:1);
  g.save();g.strokeStyle="rgba(143,166,63,.55)";g.lineWidth=1.1;
  for(var k=0;k<5;k++){
@@ -580,8 +586,8 @@ function drawIllustrated(){
    g.beginPath();g.moveTo(xx,yy);g.quadraticCurveTo(xx+12,yy-2,xx+27,yy);g.stroke();
  }
  g.restore();
- // Both cliff sprites keep exactly their original ratio.
- // Their vertical location changes; the canvas naturally crops the excess.
+ // Painted cliffs retain their natural aspect ratio, with only their
+ // outer edges trimmed to sit more elegantly against the scenery.
  for(var i=0;i<rocks.length;i++)drawIllustratedRock(rocks[i]);
  if(mode==="play")drawFlapParticles();
  if(mode==="arrival"||mode==="gift"||mode==="card"){

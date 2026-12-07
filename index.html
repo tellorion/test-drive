@@ -26,7 +26,7 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 (function(){
 "use strict";
 // Démonstration : 8 passages pour atteindre le cadeau. Ajuster le nombre pour la version finale.
-var cfg={goal:8,speed:155,gravity:860,impulse:-295,gap:200,spacing:230};
+var cfg={goal:8,speed:155,gravity:860,impulse:-295,gap:200,spacing:230}; // V5: unchanged flight physics; updated visual obstacles.
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record");
 
@@ -44,19 +44,30 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0;
-var bird={x:110,y:330,dy:0,r:16};
+var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
 function show(html){panel.innerHTML=html;overlay.classList.remove("hidden")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">Prototype : ouvre le cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V5 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
 function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingKick=1}}
 function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button id="again">Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 function gift(){mode="gift";show('<h1>Une surprise !</h1><p>Quelque chose t’attend après '+score+' passages…</p><button class="present" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau !</p>');hook("open",function(){card(true)})}
 function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button>');hook("equip",function(){skin="chat";save("premier_vol_skin",skin);start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
-function newRock(){var gap=Math.min(cfg.gap,Math.max(150,H*.34));var min=70+gap/2,max=H-95-gap/2;if(max<min)max=min;var center=min+Math.random()*(max-min);rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false})}
+function newRock(){
+ var gap=Math.min(cfg.gap,Math.max(150,H*.34));
+ // Keep the full-size painted cliffs at their natural aspect ratio.
+ // Position the gap so the unclipped top/bottom rocks reach the screen edges.
+ var width=Math.min(172,Math.max(138,W*.43));
+ var topHeight=width*170/82,bottomHeight=width*169/82;
+ var min=Math.max(70+gap/2,H-bottomHeight-gap/2+5);
+ var max=Math.min(H-95-gap/2,topHeight+gap/2-5);
+ if(max<min){min=70+gap/2;max=Math.max(min,H-95-gap/2);}
+ var center=min+Math.random()*(max-min);
+ rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false});
+}
 function tick(dt){t+=dt;wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
@@ -121,34 +132,49 @@ function mountainLayer(base,shade,amp,offset){
 }
 
 function drawIllustrated(){
- // The atlas measures 280x532. Coordinates come from the source 400x760 layout (scale 0.7).
- // Slight horizontal drift adds a gentle feeling of depth.
- var drift=Math.sin(t*.15)*5;
- g.drawImage(artAtlas,0,0,193,344,-10+drift,0,W+20,H);
- // Foreground wave shimmer. This layer scrolls without affecting the far background.
- g.save();g.strokeStyle="#ffffff45";g.lineWidth=1.2;
+ // Cover-crop the original painting; never stretch the landscape.
+ var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
+ var drift=Math.sin(t*.15)*Math.min(1.8,(193-cropW)/4);
+ var sx=(193-cropW)/2+drift,sy=(344-cropH)/2;
+ g.drawImage(artAtlas,sx,sy,cropW,cropH,0,0,W,H);
+ // Gentle surface shimmer over the painted sea.
+ g.save();g.strokeStyle="#ffffff36";g.lineWidth=1.2;
  for(var j=0;j<7;j++){
    var xx=(j*90-t*18%(W+110)+W+110)%(W+110)-20,yy=H*.81+(j%3)*18;
    g.beginPath();g.moveTo(xx,yy);g.quadraticCurveTo(xx+12,yy-2,xx+27,yy);g.stroke();
  }
  g.restore();
- // Upper hanging spire and lower moss-covered stone tower.
+ // Both cliff sprites keep exactly their original ratio.
+ // Their vertical location changes; the canvas naturally crops the excess.
+ var rockWidth=Math.min(172,Math.max(138,W*.43));
+ var topH=rockWidth*170/82,botH=rockWidth*169/82;
  for(var i=0;i<rocks.length;i++){
-   var p=rocks[i],wide=110;
-   g.drawImage(artAtlas,196,0,84,172,p.x-23,-12,wide,Math.max(55,p.top+19));
-   g.drawImage(artAtlas,196,175,84,171,p.x-23,p.bottom-7,wide,Math.max(90,H-p.bottom+78));
+   var p=rocks[i],centerX=p.x+32;
+   g.drawImage(artAtlas,197,1,82,170,centerX-rockWidth/2,p.top-topH+5,rockWidth,topH);
+   g.drawImage(artAtlas,197,176,82,169,centerX-rockWidth/2,p.bottom-5,rockWidth,botH);
  }
  if(skin==="dragon"){
-   var phase=wingKick;
-   var frame=phase>.72?0:phase>.51?1:phase>.27?2:phase>.08?3:(Math.floor(t*3)%2===0?2:1);
-   var sx=(frame%2)*141,sy=(frame<2?361:448);
-   // Body remains upright; only the wings change in each hand-drawn frame.
-   g.drawImage(artAtlas,sx,sy,136,83,bird.x-60,bird.y-36+Math.sin(t*4)*1.2,120,73);
+   // Four painted poses plus smooth crossfades through a six-position wing cycle.
+   // The tap accents the wing beat, but the body remains level.
+   var sequence=[0,1,2,3,2,1],cycle=t*9.4+wingKick*.65;
+   var index=Math.floor(cycle),part=cycle-index;
+   var first=sequence[((index%sequence.length)+sequence.length)%sequence.length];
+   var second=sequence[((index+1)%sequence.length+sequence.length)%sequence.length];
+   var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
+   var px=bird.x-fullW*.49,py=bird.y-fullH*.5+Math.sin(t*4)*1.2;
+   function wingFrame(frame,alpha){
+     var sourceX=(frame%2)*141,sourceY=frame<2?361:448;
+     g.globalAlpha=alpha;
+     g.drawImage(artAtlas,sourceX,sourceY,136,83,px,py,fullW,fullH);
+   }
+   g.save();wingFrame(first,1);
+   if(second!==first && part>.08)wingFrame(second,.72*(part-.08)/.92);
+   g.restore();
  }else{
+   // The unlocked cat is still the V4 placeholder until its own artwork exists.
    dragon(bird.x,bird.y,"chat");
  }
 }
-
 function draw(){
  if(artReady){drawIllustrated();return;}
  var sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#7bacc2");sky.addColorStop(.55,"#bcd3d7");sky.addColorStop(1,"#dce6da");

@@ -141,6 +141,43 @@ function mountainLayer(base,shade,amp,offset){
  g.lineTo(W,H);g.closePath();g.fill();
 }
 
+
+function prepareWingLayer(){
+ var wing=document.createElement("canvas");wing.width=136;wing.height=83;
+ var wg=wing.getContext("2d");
+ wg.beginPath();wg.moveTo(27,17);
+ wg.bezierCurveTo(48,10,74,15,94,33);
+ wg.quadraticCurveTo(103,39,102,52);
+ wg.quadraticCurveTo(95,62,84,62);
+ wg.quadraticCurveTo(65,58,52,54);
+ wg.quadraticCurveTo(48,35,27,17);
+ wg.closePath();wg.clip();
+ wg.drawImage(artAtlas,0,361,136,83,0,0,136,83);
+ wingLayer=wing;
+}
+function drawSmoothDragon(){
+ var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
+ var px=bird.x-fullW*.49,py=bird.y-fullH*.5+Math.sin(t*4)*1.2;
+ g.save();
+ // Always paint the gliding body fully opaque; never blend whole creatures.
+ g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
+ if(wingActive&&wingLayer){
+   var opacity=Math.max(0,Math.min(1,wingPhase*14,(1-wingPhase)*8));
+   g.save();
+   g.globalAlpha=opacity;
+   g.translate(px+fullW*92/136,py+fullH*56/83);
+   g.rotate(wingAngle);
+   g.drawImage(wingLayer,-fullW*92/136,-fullH*56/83,fullW,fullH);
+   g.restore();
+   // The head and eye never move when the wing flaps.
+   g.save();g.beginPath();
+   g.rect(px+fullW*93/136,py+fullH*31/83,fullW*43/136,fullH*48/83);
+   g.clip();
+   g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
+   g.restore();
+ }
+ g.restore();
+}
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.
  var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
@@ -164,23 +201,7 @@ function drawIllustrated(){
    g.drawImage(artAtlas,197,176,82,169,centerX-rockWidth/2,p.bottom-5,rockWidth,botH);
  }
  if(skin==="dragon"){
-   // Four painted poses plus smooth crossfades through a six-position wing cycle.
-   // The tap accents the wing beat, but the body remains level.
-   var sequence=[0,1,2,3,2,1],cycle=t*9.4+wingKick*.65;
-   var index=Math.floor(cycle),part=cycle-index;
-   var first=sequence[((index%sequence.length)+sequence.length)%sequence.length];
-   var second=sequence[((index+1)%sequence.length+sequence.length)%sequence.length];
-   var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
-   var px=bird.x-fullW*.49,py=bird.y-fullH*.5+Math.sin(t*4)*1.2;
-   function wingFrame(frame,alpha){
-     var sourceX=(frame%2)*141,sourceY=frame<2?361:448;
-     g.globalAlpha=alpha;
-     g.drawImage(artAtlas,sourceX,sourceY,136,83,px,py,fullW,fullH);
-   }
-   var mix=Math.max(0,Math.min(1,(part-.08)/.92));
-   g.save();wingFrame(first,1-mix);
-   if(second!==first && mix>0)wingFrame(second,mix);
-   g.restore();
+   drawSmoothDragon();
  }else{
    // The unlocked cat is still the V4 placeholder until its own artwork exists.
    dragon(bird.x,bird.y,"chat");

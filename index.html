@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — prototype</title>
+<title>Premier vol — V7</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 #hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-weight:800;font-size:14px}#hud span{background:#222c34dd;color:#f7e5ca;padding:9px 14px;border-radius:25px;box-shadow:0 6px 22px #151b2566;backdrop-filter:blur(6px);border:2px solid #cfb891;font-family:Georgia,serif;letter-spacing:.3px}
@@ -15,6 +15,17 @@ h1{margin:3px 0 10px;font-size:29px}h2{font-size:20px}p{line-height:1.45}small,.
 button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;padding:12px 18px;margin:5px;cursor:pointer;background:#2e686b;color:white}button.alt{background:#e7d5b1;color:#3e494a}button.present{background:transparent;font-size:78px;padding:0;line-height:1.2}
 .stats{margin:14px 0;background:#eee5d7;padding:12px 16px;border-radius:12px;text-align:left}.stats div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
 .cat-photo{margin:10px auto;padding:18px 6px;border:2px dashed #d4bc88;border-radius:15px;background:#fffdf3}.cat-photo .art{font-size:64px;display:block}
+
+/* V7: animated little discovery, with no external assets required. */
+#overlay.rewarding{background:radial-gradient(circle at 50% 43%,rgba(76,82,102,.70),rgba(17,29,46,.92))}
+#overlay.rewarding .panel{background:#fff8e9;border-color:#e8c47d}
+.reward-symbol{font:700 13px Georgia,serif;letter-spacing:2px;color:#967345;text-transform:uppercase;margin:2px 0 13px}
+.treasure{display:inline-block;filter:drop-shadow(0 12px 13px rgba(113,76,25,.25));animation:giftFloat 1.65s ease-in-out infinite;transform-origin:center bottom}
+.card-rise{animation:cardArrives .62s cubic-bezier(.2,.85,.2,1) both}
+.card-rise .cat-photo{background:radial-gradient(circle at 50% 40%,#fff0ce,#fff9ed);border-color:#cca45f;box-shadow:inset 0 0 30px #f6d89f66}
+@keyframes giftFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-12px) rotate(3deg)}}
+@keyframes cardArrives{from{opacity:0;transform:translateY(25px) scale(.9) rotateX(12deg)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.treasure,.card-rise{animation:none}}
 </style>
 </head>
 <body>
@@ -43,19 +54,26 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,bgHiRes=null,cliffHiRes=null,dragonHiRes=null;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
-function show(html){panel.innerHTML=html;overlay.classList.remove("hidden")}
+function show(html){panel.innerHTML=html;overlay.classList.remove("hidden");overlay.classList.remove("rewarding")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V6 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
-function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
+function start(){score=0;rocks=[];arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingStartAngle=wingAngle;wingPhase=0;wingActive=true;wingKick=1}}
 function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button id="again">Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
-function gift(){mode="gift";show('<h1>Une surprise !</h1><p>Quelque chose t’attend après '+score+' passages…</p><button class="present" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau !</p>');hook("open",function(){card(true)})}
-function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button>');hook("equip",function(){skin="chat";save("premier_vol_skin",skin);start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
+function landForGift(){
+ mode="arrival";arrivalTime=0;arrivalStartX=bird.x;arrivalStartY=bird.y;bird.dy=0;
+}
+function gift(){
+ mode="gift";
+ show('<div class="reward-symbol">✦ Une île secrète ✦</div><h1>Tu as réussi !</h1><p>Ton dragon vient de découvrir un cadeau rien que pour toi.</p><button class="present treasure" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau pour découvrir ce qu’il contient.</p>');
+ overlay.classList.add("rewarding");hook("open",function(){card(true)});
+}
+function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<div class="card-rise"><div class="reward-symbol">✦ Nouvelle espèce découverte ✦</div><h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button></div>');hook("equip",function(){skin="chat";save("premier_vol_skin",skin);start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
 function newRock(){
  var gap=Math.min(cfg.gap,Math.max(150,H*.34));
  // Keep the full-size painted cliffs at their natural aspect ratio.
@@ -66,7 +84,7 @@ function newRock(){
  var max=Math.min(H-95-gap/2,topHeight+gap/2-5);
  if(max<min){min=70+gap/2;max=Math.max(min,H-95-gap/2);}
  var center=min+Math.random()*(max-min);
- rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false});
+ rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false,kind:Math.floor(Math.random()*4),flag:Math.random()<0.35});
 }
 function wingEase(a,b,v){v=Math.max(0,Math.min(1,v));v=v*v*(3-2*v);return a+(b-a)*v}
 function moveWings(dt){
@@ -78,10 +96,12 @@ function moveWings(dt){
  else wingAngle=wingEase(-0.77,-0.35,(progress-0.59)/0.41);
  if(progress>=1){wingAngle=-0.35;wingActive=false}
 }
-function tick(dt){t+=dt;moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
+function tick(dt){t+=dt;moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);
+if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.25)gift();return}
+if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
-if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;scoreText.textContent="Score : "+score+" / "+cfg.goal;if(!unlocked&&score>=cfg.goal){gift();return}}
+if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;scoreText.textContent="Score : "+score+" / "+cfg.goal;if(!unlocked&&score>=cfg.goal){landForGift();return}}
 if(invincible<=0&&bird.x+bird.r>p.x&&bird.x-bird.r<p.x+64&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom)){gameover();return}}
 rocks=rocks.filter(function(p){return p.x>-90});if(bird.y>H-66||bird.y<15)gameover()}
 function rect(x,y,w,h,color,r){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r||0);g.fill()}
@@ -175,6 +195,9 @@ function prepareDragonRig(){
  w.lineTo(39,45);w.lineTo(40,38);w.lineTo(41,32);
  w.lineTo(34,24);w.closePath();w.clip();
  w.drawImage(artAtlas,0,361,136,83,0,0,136,83);w.restore();
+ // Two independently moving wings: the far wing is drawn behind the torso.
+ // Both are cut from the same painted wing to avoid a separate baked-in pose.
+ farWingLayer=wingLayer;
 }
 function drawSmoothDragon(){
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
@@ -186,7 +209,15 @@ function drawSmoothDragon(){
    return;
  }
  g.save();
- // Fixed torso and face.
+ // Far wing sits behind the back; smaller and darker for depth.
+ g.save();
+ g.globalAlpha=0.62;
+ g.translate(px+fullW*95/136,py+fullH*27/83);
+ g.rotate(wingAngle*.78-0.12);
+ g.scale(.82,.78);
+ g.drawImage(farWingLayer||wingLayer,-fullW*88/136,-fullH*47/83,fullW,fullH);
+ g.restore();
+ // Fixed painted torso (and face) hides the root of the far wing.
  g.drawImage(bodyLayer,px,py,fullW,fullH);
  // The one visible wing rotates at its shoulder. Wing-local pivot (88,47)
  // is placed at body-local (88,33), so no detached flap beneath the belly.
@@ -195,12 +226,86 @@ function drawSmoothDragon(){
  g.drawImage(wingLayer,-fullW*88/136,-fullH*47/83,fullW,fullH);
  g.restore();
 }
+
+function drawParallax(){
+ // Atmospheric layers move more slowly than the rock columns.
+ g.save();
+ for(var i=0;i<6;i++){
+   var cloudX=((i*137-t*(5+(i%3)*2))%(W+230)+(W+230))%(W+230)-100;
+   var cloudY=H*(.095+(i%5)*.092);
+   g.fillStyle="rgba(255,241,229,"+(.065+(i%3)*.014)+")";
+   g.beginPath();g.ellipse(cloudX,cloudY,40+(i%3)*12,6+(i%2)*2,0,0,Math.PI*2);g.fill();
+   g.beginPath();g.ellipse(cloudX+22,cloudY-3,23,6,0,0,Math.PI*2);g.fill();
+ }
+ // A quiet distant island silhouette, offset very slowly for parallax.
+ var farShift=-(t*2.2)%Math.max(W,320);
+ for(var k=-1;k<3;k++){
+   var xx=farShift+k*Math.max(W,320)+W*.25;
+   g.fillStyle="rgba(82,110,133,.075)";
+   g.beginPath();g.moveTo(xx-70,H*.785);
+   g.quadraticCurveTo(xx-40,H*.751,xx-5,H*.77);
+   g.quadraticCurveTo(xx+29,H*.737,xx+87,H*.783);
+   g.lineTo(xx+87,H*.795);g.lineTo(xx-70,H*.795);g.closePath();g.fill();
+ }
+ g.restore();
+}
+function drawBanner(x,y,direction){
+ g.save();g.translate(x,y);
+ g.strokeStyle="rgba(51,42,47,.85)";g.lineWidth=2.2;
+ g.beginPath();g.moveTo(0,8);g.lineTo(0,-19);g.stroke();
+ var wave=Math.sin(t*3+x*.05)*3;
+ g.fillStyle="#a84d48";g.beginPath();
+ g.moveTo(0,-19);g.quadraticCurveTo(direction*11,-24+wave,direction*24,-18+wave);
+ g.lineTo(direction*15,-11+wave);g.quadraticCurveTo(direction*8,-12+wave,0,-13);g.closePath();g.fill();
+ g.restore();
+}
+function drawIllustratedRock(p){
+ var variant=p.kind||0;
+ var width=Math.min(158,Math.max(127,W*.395))*(1+[-.045,.02,-.005,-.025][variant]);
+ var topH=width*170/82,botH=width*169/82;
+ var centerX=p.x+32,flipped=(variant%2)===1;
+ function piece(sx,sy,sh,y,dh){
+   g.save();if(flipped){g.translate(2*centerX,0);g.scale(-1,1)}
+   g.drawImage(artAtlas,sx,sy,82,sh,centerX-width/2,y,width,dh);
+   g.restore();
+ }
+ // A subtly different silhouette/width/mirror for four types.
+ piece(197,1,170,p.top-topH+5,topH);
+ piece(197,176,169,p.bottom-5,botH);
+ if(p.flag)drawBanner(centerX+(flipped?-width*.14:width*.14),p.bottom-3,flipped?-1:1);
+ // Crisp vegetation flecks sit on the nearest rocks.
+ g.save();g.strokeStyle="rgba(143,166,63,.6)";g.lineWidth=1.1;
+ for(var k=0;k<5;k++){
+   var xx=centerX-width*.32+k*width*.13;
+   g.beginPath();g.moveTo(xx,p.bottom+1);
+   g.lineTo(xx-2+(k%2)*4,p.bottom-4-(k%3)*2);g.stroke();
+ }
+ g.restore();
+}
+function drawLanding(){
+ var v=Math.min(1,arrivalTime/1.18);
+ var ease=v*v*(3-2*v);
+ // Platform and a waiting gift, independent from collision geometry.
+ var x=W*.64,y=H*.7,shadow=g.createRadialGradient(x,y,4,x,y,95);
+ shadow.addColorStop(0,"rgba(255,222,142,.18)");shadow.addColorStop(1,"rgba(255,222,142,0)");
+ g.fillStyle=shadow;g.fillRect(x-100,y-110,200,200);
+ g.save();g.translate(x,y);
+ g.fillStyle="#455b64";g.beginPath();g.moveTo(-70,0);g.lineTo(-39,-23);g.lineTo(35,-23);g.lineTo(69,0);g.lineTo(35,28);g.lineTo(-40,28);g.closePath();g.fill();
+ g.fillStyle="#789b65";g.beginPath();g.ellipse(0,-20,56,11,0,0,Math.PI*2);g.fill();
+ g.font="38px serif";g.textAlign="center";g.fillText("🎁",0,-31+Math.sin(t*4)*2);g.restore();
+ if(skin==="dragon"){
+   g.save();g.translate((W*.53-bird.x)*ease,(H*.55-bird.y)*ease);
+   drawSmoothDragon();g.restore();
+ }else{
+   dragon(bird.x+(W*.53-bird.x)*ease,bird.y+(H*.55-bird.y)*ease,"chat");
+ }
+}
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.
  var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
  var drift=Math.sin(t*.15)*Math.min(1.8,(193-cropW)/4);
  var sx=(193-cropW)/2+drift,sy=(344-cropH)/2;
- g.drawImage(artAtlas,sx,sy,cropW,cropH,0,0,W,H);
+ g.drawImage(artAtlas,sx,sy,cropW,cropH,0,0,W,H);drawParallax();
  // Gentle surface shimmer over the painted sea.
  g.save();g.strokeStyle="#ffffff36";g.lineWidth=1.2;
  for(var j=0;j<7;j++){
@@ -210,14 +315,10 @@ function drawIllustrated(){
  g.restore();
  // Both cliff sprites keep exactly their original ratio.
  // Their vertical location changes; the canvas naturally crops the excess.
- var rockWidth=Math.min(158,Math.max(127,W*.395));
- var topH=rockWidth*170/82,botH=rockWidth*169/82;
- for(var i=0;i<rocks.length;i++){
-   var p=rocks[i],centerX=p.x+32;
-   g.drawImage(artAtlas,197,1,82,170,centerX-rockWidth/2,p.top-topH+5,rockWidth,topH);
-   g.drawImage(artAtlas,197,176,82,169,centerX-rockWidth/2,p.bottom-5,rockWidth,botH);
- }
- if(skin==="dragon"){
+ for(var i=0;i<rocks.length;i++)drawIllustratedRock(rocks[i]);
+ if(mode==="arrival"||mode==="gift"||mode==="card"){
+   drawLanding();
+ }else if(skin==="dragon"){
    drawSmoothDragon();
  }else{
    // The unlocked cat is still the V4 placeholder until its own artwork exists.

@@ -61,6 +61,16 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
      picture.src="data:image/avif;base64,"+encoded.trim();
    })
    .catch(function(err){console.warn("Fond V7 indisponible",err)});
+ fetch("assets/v7-cliffs.b64?v=7")
+   .then(function(r){if(!r.ok)throw Error("cliffs HTTP "+r.status);return r.text()})
+   .then(function(encoded){
+     var img=new Image();
+     img.onload=function(){cliffHiRes=img};
+     img.onerror=function(){console.warn("Falaises V7 invalides, anciennes falaises conservées")};
+     img.src="data:image/avif;base64,"+encoded.trim();
+   })
+   .catch(function(err){console.warn("Falaises V7 indisponibles",err)});
+
 
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
@@ -270,22 +280,54 @@ function drawBanner(x,y,direction){
  g.lineTo(direction*15,-11+wave);g.quadraticCurveTo(direction*8,-12+wave,0,-13);g.closePath();g.fill();
  g.restore();
 }
+
 function drawIllustratedRock(p){
  var variant=p.kind||0;
  var width=Math.min(158,Math.max(127,W*.395))*(1+[-.045,.02,-.005,-.025][variant]);
- var topH=width*170/82,botH=width*169/82;
  var centerX=p.x+32,flipped=(variant%2)===1;
- function piece(sx,sy,sh,y,dh){
-   g.save();if(flipped){g.translate(2*centerX,0);g.scale(-1,1)}
-   g.drawImage(artAtlas,sx,sy,82,sh,centerX-width/2,y,width,dh);
-   g.restore();
+ if(cliffHiRes){
+   // Four different combinations of two hanging and two standing cliffs.
+   // Each illustration keeps its original aspect ratio.
+   var topIndex=(variant%2)*2; // hanging art 0 or 2
+   var bottomIndex=1+Math.floor(variant/2)*2; // standing art 1 or 3
+   var height=width*340/165;
+   var tipY=(topIndex===0?280:284)*height/340;
+   var topY=p.top-tipY;
+   // Blend the high overhang into the screen edge (no image stretching).
+   var capY=topY+(topIndex===0?61:56)*height/340;
+   if(capY>0){
+     g.save();g.fillStyle="rgba(75,80,92,.72)";
+     g.beginPath();g.moveTo(centerX-width*.25,-8);g.lineTo(centerX+width*.25,-8);
+     for(var y=0;y<=capY;y+=19){
+       g.lineTo(centerX+width*(.27+.035*Math.sin(y*.08+variant)),y);
+     }
+     g.lineTo(centerX-width*.33,capY);
+     for(var y=capY;y>=0;y-=19){
+       g.lineTo(centerX-width*(.27+.035*Math.cos(y*.07+variant)),y);
+     }
+     g.closePath();g.fill();g.restore();
+   }
+   function hiPiece(index,y){
+     g.save();
+     if(flipped){g.translate(centerX*2,0);g.scale(-1,1)}
+     g.drawImage(cliffHiRes,(index%2)*165,Math.floor(index/2)*340,165,340,
+                 centerX-width/2,y,width,height);
+     g.restore();
+   }
+   hiPiece(topIndex,topY);
+   hiPiece(bottomIndex,p.bottom-(bottomIndex===1?10:3)*height/340);
+ }else{
+   // Older artwork stays available as an offline/failure fallback.
+   var topH=width*170/82,botH=width*169/82;
+   function piece(sx,sy,sh,y,dh){
+     g.save();if(flipped){g.translate(2*centerX,0);g.scale(-1,1)}
+     g.drawImage(artAtlas,sx,sy,82,sh,centerX-width/2,y,width,dh);g.restore();
+   }
+   piece(197,1,170,p.top-topH+5,topH);
+   piece(197,176,169,p.bottom-5,botH);
  }
- // A subtly different silhouette/width/mirror for four types.
- piece(197,1,170,p.top-topH+5,topH);
- piece(197,176,169,p.bottom-5,botH);
  if(p.flag)drawBanner(centerX+(flipped?-width*.14:width*.14),p.bottom-3,flipped?-1:1);
- // Crisp vegetation flecks sit on the nearest rocks.
- g.save();g.strokeStyle="rgba(143,166,63,.6)";g.lineWidth=1.1;
+ g.save();g.strokeStyle="rgba(143,166,63,.55)";g.lineWidth=1.1;
  for(var k=0;k<5;k++){
    var xx=centerX-width*.32+k*width*.13;
    g.beginPath();g.moveTo(xx,p.bottom+1);

@@ -35,7 +35,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
  fetch("assets/v4-atlas.b64?v=4")
    .then(function(response){if(!response.ok)throw Error("atlas HTTP "+response.status);return response.text()})
    .then(function(b64){
-     artAtlas.onload=function(){artReady=true};
+     artAtlas.onload=function(){artReady=true;prepareWingLayer()};
      artAtlas.onerror=function(){console.warn("Impossible de décoder les graphismes V4")};
      artAtlas.src="data:image/avif;base64,"+b64.trim();
    })
@@ -43,16 +43,16 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.55,wingStartAngle=-0.55,wingLayer=null;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
 function show(html){panel.innerHTML=html;overlay.classList.remove("hidden")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V5 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
-function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
-function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingKick=1}}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V6 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
+function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;wingAngle=-0.55;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
+function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingStartAngle=wingAngle;wingPhase=0;wingActive=true;wingKick=1}}
 function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button id="again">Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 function gift(){mode="gift";show('<h1>Une surprise !</h1><p>Quelque chose t’attend après '+score+' passages…</p><button class="present" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau !</p>');hook("open",function(){card(true)})}
 function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button>');hook("equip",function(){skin="chat";save("premier_vol_skin",skin);start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
@@ -68,7 +68,17 @@ function newRock(){
  var center=min+Math.random()*(max-min);
  rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false});
 }
-function tick(dt){t+=dt;wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
+function wingEase(a,b,v){v=Math.max(0,Math.min(1,v));v=v*v*(3-2*v);return a+(b-a)*v}
+function moveWings(dt){
+ if(!wingActive){wingAngle=-0.55;return}
+ wingPhase=Math.min(1,wingPhase+dt/0.38);
+ var progress=wingPhase;
+ if(progress<0.27)wingAngle=wingEase(wingStartAngle,-0.07,progress/0.27);
+ else if(progress<0.59)wingAngle=wingEase(-0.07,-1.14,(progress-0.27)/0.32);
+ else wingAngle=wingEase(-1.14,-0.55,(progress-0.59)/0.41);
+ if(progress>=1){wingAngle=-0.55;wingActive=false}
+}
+function tick(dt){t+=dt;moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
 if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;scoreText.textContent="Score : "+score+" / "+cfg.goal;if(!unlocked&&score>=cfg.goal){gift();return}}
@@ -90,7 +100,7 @@ function paintWing(side,spread,color,lines){
 function dragon(x,y,type){
  // The dragon stays level even when climbing or falling. Only its wings flap.
  var bob=Math.sin(t*5.3)*1.3;
- var spread=Math.sin(t*13)*5+wingKick*18;
+ var spread=(wingAngle+0.55)*25;
  var body=type==="chat"?"#bb805b":"#223b43";
  var wing=type==="chat"?"#d7a17f":"#2b4a53";
  var belly=type==="chat"?"#ffdfbe":"#628990";
@@ -146,7 +156,7 @@ function drawIllustrated(){
  g.restore();
  // Both cliff sprites keep exactly their original ratio.
  // Their vertical location changes; the canvas naturally crops the excess.
- var rockWidth=Math.min(172,Math.max(138,W*.43));
+ var rockWidth=Math.min(158,Math.max(127,W*.395));
  var topH=rockWidth*170/82,botH=rockWidth*169/82;
  for(var i=0;i<rocks.length;i++){
    var p=rocks[i],centerX=p.x+32;

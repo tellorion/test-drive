@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V7.2</title>
+<title>Premier vol — V7.3</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 #hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-weight:800;font-size:14px}#hud span{background:#222c34dd;color:#f7e5ca;padding:9px 14px;border-radius:25px;box-shadow:0 6px 22px #151b2566;backdrop-filter:blur(6px);border:2px solid #cfb891;font-family:Georgia,serif;letter-spacing:.3px}
@@ -70,6 +70,18 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
       img.src="data:image/avif;base64,"+encoded.trim();
    })
    .catch(function(e){console.warn("Dragon haute résolution indisponible",e)});
+ // V7.3: higher-resolution rig has one fixed body, a separate wing,
+ // and a foreground head overlay.  Both wings rotate continuously in
+ // response to taps, instead of jumping between full-body frames.
+ fetch("assets/v7.3-dragon-rig.b64?v=7.3")
+   .then(function(r){if(!r.ok)throw Error("dragon rig HTTP "+r.status);return r.text()})
+   .then(function(encoded){
+      var img=new Image();
+      img.onload=function(){dragonRigHiRes=img};
+      img.onerror=function(){console.warn("Rig haute résolution invalide; rendu précédent conservé")};
+      img.src="data:image/avif;base64,"+encoded.trim();
+   })
+   .catch(function(e){console.warn("Dragon rig indisponible",e)});
  // A larger standalone backdrop avoids upscaling the tiny V4 background.
  fetch("assets/v7-background.b64?v=7")
    .then(function(r){if(!r.ok)throw Error("background HTTP "+r.status);return r.text()})
@@ -94,7 +106,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,dragonHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -126,7 +138,7 @@ function drawFlapParticles(){
  }
  g.restore();
 }
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.2 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.3 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}}
 function start(){score=0;rocks=[];tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){
  if(mode!=="play")return;
@@ -277,6 +289,37 @@ function prepareDragonRig(){
  // Both are cut from the same painted wing to avoid a separate baked-in pose.
  farWingLayer=wingLayer;
 }
+// Three adjacent 280×180 transparent layers: body, wing, head.
+// Unlike the V7.2 frame animation, nothing ever redraws a second torso:
+// only the two wing canvases rotate around fixed shoulder positions.
+function drawHiResRigDragon(){
+ var fullW=Math.min(160,Math.max(137,W*.39));
+ var fullH=fullW*180/280;
+ var px=bird.x-fullW*.49+3*fullW/136;
+ var py=bird.y-fullW*.77*.5+10*fullW*.77/83;
+ var image=dragonRigHiRes;
+ function wingAt(originX,originY,angle,xScale,yScale){
+   g.save();
+   g.translate(px+fullW*originX/280,py+fullH*originY/180);
+   g.rotate(angle);
+   g.scale(xScale,yScale);
+   g.drawImage(image,280,0,280,180,
+               -fullW*190/280,-fullH*116/180,fullW,fullH);
+   g.restore();
+ }
+ g.save();
+ // Far wing is behind the torso and slightly smaller for perspective.
+ g.globalAlpha=.58;
+ wingAt(197,105,wingAngle*.78-.10,.82,.80);
+ g.globalAlpha=1;
+ // The body, tail, paws and eyes never change frames or jitter.
+ g.drawImage(image,0,0,280,180,px,py,fullW,fullH);
+ // Near wing is the only foreground moving component.
+ wingAt(190,116,wingAngle,1,1);
+ // Repaint the stable face over the wing root to hide any seam.
+ g.drawImage(image,560,0,280,180,px,py,fullW,fullH);
+ g.restore();
+}
 function drawHiResDragon(){
  // Each 280×248 cell is aligned by eye position before being packed.
  // Pose 2 is gliding; 1 and 0 lift the wings; 3 is the downstroke.
@@ -297,6 +340,7 @@ function drawHiResDragon(){
  g.drawImage(dragonHiRes,sx,sy,280,248,px,py,fullW,fullH);
 }
 function drawSmoothDragon(){
+ if(dragonRigHiRes){drawHiResRigDragon();return}
  if(dragonHiRes){drawHiResDragon();return}
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
  // Frame 3 is registered to frame 2's eye: the head stays at the same spot.

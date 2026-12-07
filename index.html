@@ -31,19 +31,19 @@ var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getE
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record");
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin="dragon",rocks=[],invincible=0,wingKick=0;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0;
 var bird={x:110,y:330,dy:0,r:16};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
 function show(html){panel.innerHTML=html;overlay.classList.remove("hidden")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">Prototype : ouvre le cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";menu()});hook("giftagain",function(){card(false)})}}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">Prototype : ouvre le cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
 function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingKick=1}}
 function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button id="again">Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 function gift(){mode="gift";show('<h1>Une surprise !</h1><p>Quelque chose t’attend après '+score+' passages…</p><button class="present" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau !</p>');hook("open",function(){card(true)})}
-function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button>');hook("equip",function(){skin="chat";start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
+function card(first){if(first){unlocked=true;save("premier_vol_chat",1)}mode="card";show('<h1>Espèce découverte !</h1><div class="cat-photo"><span class="art">🐈‍⬛🐉</span><b>Photo du chat-dragon à venir</b><p class="muted">Nous ajouterons la vraie photo déguisée plus tard.</p></div><h2>Le Chat-Dragon domestique</h2><p>Classe : <b>Furtif de canapé</b></p><div class="stats"><div><span>Ronronnement</span><span>★★★★★</span></div><div><span>Vol discret</span><span>★★☆☆☆</span></div><div><span>Appétit</span><span>★★★★★</span></div></div><p><b>Nouveau skin débloqué !</b></p><button id="equip">Jouer avec le chat-dragon</button><button class="alt" id="continue">Continuer</button>');hook("equip",function(){skin="chat";save("premier_vol_skin",skin);start()});hook("continue",function(){if(first){mode="play";bird.dy=-70;invincible=2;dismiss()}else menu()})}
 function newRock(){var gap=Math.min(cfg.gap,Math.max(150,H*.34));var min=70+gap/2,max=H-95-gap/2;if(max<min)max=min;var center=min+Math.random()*(max-min);rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false})}
 function tick(dt){t+=dt;wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
@@ -68,11 +68,11 @@ function dragon(x,y,type){
  // The dragon stays level even when climbing or falling. Only its wings flap.
  var bob=Math.sin(t*5.3)*1.3;
  var spread=Math.sin(t*13)*5+wingKick*18;
- var body=type==="chat"?"#bc8965":"#223b43";
- var wing=type==="chat"?"#cb9875":"#2b4a53";
- var belly=type==="chat"?"#f2d3b2":"#628990";
+ var body=type==="chat"?"#bb805b":"#223b43";
+ var wing=type==="chat"?"#d7a17f":"#2b4a53";
+ var belly=type==="chat"?"#ffdfbe":"#628990";
  var trim=type==="chat"?"#efd5b9":"#9fc3bf";
- g.save();g.translate(x,y+bob);
+ g.save();g.translate(x,y+bob);g.scale(-1,1);
  // Far wing, behind the body.
  g.save();g.translate(10,-4);paintWing(-1,spread*.77,wing,trim);g.restore();
  // Tail and fins.
@@ -95,7 +95,7 @@ function dragon(x,y,type){
  g.fillStyle="#1e3137";g.beginPath();g.arc(-18,-6,2,0,Math.PI*2);g.fill();
  g.strokeStyle=trim;g.lineWidth=1.4;g.beginPath();g.moveTo(-27,3);g.quadraticCurveTo(-20,7,-12,3);g.stroke();
  if(type==="chat"){
-  g.strokeStyle="#ffe4ca";g.lineWidth=1.2;
+  g.strokeStyle="#fff0d8";g.lineWidth=1.8;
   for(var j=-1;j<=1;j++){g.beginPath();g.moveTo(-26,2+j*3);g.lineTo(-37,1+j*5);g.stroke();}
  }
  g.restore();
@@ -108,16 +108,18 @@ function mountainLayer(base,shade,amp,offset){
  g.lineTo(W,H);g.closePath();g.fill();
 }
 function draw(){
- var sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#94c3d2");sky.addColorStop(.55,"#c9dfe0");sky.addColorStop(1,"#eaf0de");
+ var sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#7bacc2");sky.addColorStop(.55,"#bcd3d7");sky.addColorStop(1,"#dce6da");
  g.fillStyle=sky;g.fillRect(0,0,W,H);
  var sun=g.createRadialGradient(W*.78,H*.17,0,W*.78,H*.17,Math.max(W*.48,140));
  sun.addColorStop(0,"#fff0c997");sun.addColorStop(1,"#fff0c900");g.fillStyle=sun;g.fillRect(0,0,W,H);
  g.fillStyle="#ffffff91";
  for(var i=0;i<6;i++){var x=((i*162-t*9)%(W+180)+W+180)%(W+180)-70,y=58+(i%3)*85;
   g.beginPath();g.ellipse(x,y,39,12,0,0,Math.PI*2);g.ellipse(x+17,y+2,24,9,0,0,Math.PI*2);g.fill();}
- g.globalAlpha=.65;mountainLayer(H*.62,"#a1b9b2",35,1.2);
- g.globalAlpha=.92;mountainLayer(H*.77,"#789a97",52,2.2);g.globalAlpha=1;
- var ocean=g.createLinearGradient(0,H-70,0,H);ocean.addColorStop(0,"#72b3c2");ocean.addColorStop(1,"#3f8ca4");
+ g.globalAlpha=.65;mountainLayer(H*.62,"#a1b8b5",35,1.2);
+ g.globalAlpha=.92;mountainLayer(H*.77,"#587d86",52,2.2);g.globalAlpha=1;
+ // A distant rocky sea arch, recalling the northern islands.
+ g.fillStyle="rgba(45,76,82,.35)";g.beginPath();g.moveTo(W*.57,H*.72);g.quadraticCurveTo(W*.68,H*.54,W*.81,H*.72);g.lineTo(W*.76,H*.72);g.quadraticCurveTo(W*.68,H*.63,W*.63,H*.72);g.closePath();g.fill();
+ var ocean=g.createLinearGradient(0,H-70,0,H);ocean.addColorStop(0,"#609cb7");ocean.addColorStop(1,"#2e728f");
  g.fillStyle=ocean;g.fillRect(0,H-68,W,68);
  g.fillStyle="#ffffff5c";
  for(var j=0;j<9;j++)g.fillRect((j*90-t*27%(W+110)+W+110)%(W+110),H-50+(j%3)*13,30,2);
@@ -126,7 +128,7 @@ function draw(){
   rect(p.x-8,p.top-19,80,24,"#80988c",10);rect(p.x-8,p.bottom,80,24,"#80988c",10);
   g.fillStyle="#ffffff12";g.fillRect(p.x+11,0,8,Math.max(0,p.top-2));g.fillRect(p.x+11,p.bottom+24,8,Math.max(0,H-p.bottom-24));
  }
- if(mode==="menu")dragon(W*.5,H*.43,"dragon");else dragon(bird.x,bird.y,skin);
+ if(mode==="menu")dragon(W*.5,H*.43,skin);else dragon(bird.x,bird.y,skin);
 }
 function loop(now){var dt=Math.min((now-last)/1000||0,.035);last=now;tick(dt);draw();requestAnimationFrame(loop)}
 c.addEventListener("pointerdown",function(e){e.preventDefault();flap()});

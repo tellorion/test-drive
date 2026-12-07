@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V7.3</title>
+<title>Premier vol — V7.4</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 #hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-weight:800;font-size:14px}#hud span{background:#222c34dd;color:#f7e5ca;padding:9px 14px;border-radius:25px;box-shadow:0 6px 22px #151b2566;backdrop-filter:blur(6px);border:2px solid #cfb891;font-family:Georgia,serif;letter-spacing:.3px}
@@ -106,7 +106,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -138,10 +138,11 @@ function drawFlapParticles(){
  }
  g.restore();
 }
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.3 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}}
-function start(){score=0;rocks=[];tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.4 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}}
+function start(){score=0;rocks=[];visualTapElapsed=.095;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){
  if(mode!=="play")return;
+ beginVisualTap(bird.dy,cfg.impulse);
  bird.dy=cfg.impulse;wingKick=1;makeFlapParticles();
  if(wingActive && wingPhase<.83){
    // Rapid taps keep their instant lift, but an unfinished wing stroke
@@ -173,6 +174,26 @@ function newRock(){
  var center=min+Math.random()*(max-min);
  rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false,kind:Math.floor(Math.random()*4),flag:Math.random()<0.35});
 }
+// The body's visual velocity stays continuous at each tap.
+// Physics and collisions still use bird.y unchanged.
+// Cubic Hermite easing returns the visual offset to zero in 95ms.
+var VISUAL_TAP_TIME=.095;
+function beginVisualTap(oldVelocity,newVelocity){
+ visualTapStartOffset=visualTapOffset;
+ visualTapStartDerivative=visualTapDerivative+oldVelocity-newVelocity;
+ visualTapElapsed=0;
+}
+function advanceVisualTap(dt){
+ if(visualTapElapsed>=VISUAL_TAP_TIME){
+  visualTapOffset=0;visualTapDerivative=0;return;
+ }
+ visualTapElapsed=Math.min(VISUAL_TAP_TIME,visualTapElapsed+dt);
+ var u=visualTapElapsed/VISUAL_TAP_TIME,u2=u*u,u3=u2*u;
+ visualTapOffset=(2*u3-3*u2+1)*visualTapStartOffset
+    +(u3-2*u2+u)*VISUAL_TAP_TIME*visualTapStartDerivative;
+ visualTapDerivative=(6*u2-6*u)*visualTapStartOffset/VISUAL_TAP_TIME
+    +(3*u2-4*u+1)*visualTapStartDerivative;
+}
 function wingEase(a,b,v){v=Math.max(0,Math.min(1,v));v=v*v*(3-2*v);return a+(b-a)*v}
 function moveWings(dt){
  if(!wingActive){wingAngle=-0.35;return}
@@ -186,7 +207,7 @@ function moveWings(dt){
    else{wingAngle=-0.35;wingActive=false}
  }
 }
-function tick(dt){t+=dt;updatePolish(dt);moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);
+function tick(dt){t+=dt;advanceVisualTap(dt);updatePolish(dt);moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);
 if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.25)gift();return}
 if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
@@ -296,7 +317,11 @@ function drawHiResRigDragon(){
  var fullW=Math.min(160,Math.max(137,W*.39));
  var fullH=fullW*180/280;
  var px=bird.x-fullW*.49+3*fullW/136;
- var py=bird.y-fullW*.77*.5+10*fullW*.77/83;
+ var py=bird.y+visualTapOffset-fullW*.77*.5+10*fullW*.77/83;
+ // Align all rig layers on one physical-pixel grid to eliminate texture shimmer.
+ var pixelRatio=Math.min(window.devicePixelRatio||1,2);
+ px=Math.round(px*pixelRatio)/pixelRatio;
+ py=Math.round(py*pixelRatio)/pixelRatio;
  var image=dragonRigHiRes;
  function wingAt(originX,originY,angle,xScale,yScale){
    g.save();
@@ -335,7 +360,7 @@ function drawHiResDragon(){
  }
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
  var px=bird.x-fullW*.49+3*fullW/136;
- var py=bird.y-fullH*.5+10*fullH/83+Math.sin(t*4)*1.2;
+ var py=bird.y+visualTapOffset-fullH*.5+10*fullH/83+Math.sin(t*4)*1.2;
  var sx=(frame%2)*280,sy=Math.floor(frame/2)*248;
  g.drawImage(dragonHiRes,sx,sy,280,248,px,py,fullW,fullH);
 }
@@ -345,7 +370,7 @@ function drawSmoothDragon(){
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
  // Frame 3 is registered to frame 2's eye: the head stays at the same spot.
  var px=bird.x-fullW*.49+3*fullW/136;
- var py=bird.y-fullH*.5+10*fullH/83+Math.sin(t*4)*1.2;
+ var py=bird.y+visualTapOffset-fullH*.5+10*fullH/83+Math.sin(t*4)*1.2;
  if(!bodyLayer||!wingLayer){
    g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
    return;

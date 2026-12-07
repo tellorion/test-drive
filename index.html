@@ -35,7 +35,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
  fetch("assets/v4-atlas.b64?v=4")
    .then(function(response){if(!response.ok)throw Error("atlas HTTP "+response.status);return response.text()})
    .then(function(b64){
-     artAtlas.onload=function(){artReady=true};
+     artAtlas.onload=function(){artReady=true;prepareDragonRig()};
      artAtlas.onerror=function(){console.warn("Impossible de décoder les graphismes V4")};
      artAtlas.src="data:image/avif;base64,"+b64.trim();
    })
@@ -43,7 +43,7 @@ var scoreText=document.getElementById("score"),recordText=document.getElementByI
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=0,wingStartAngle=0,wingLayer=null;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -51,7 +51,7 @@ function show(html){panel.innerHTML=html;overlay.classList.remove("hidden")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
 function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V6 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){card(false)})}}
-function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;wingAngle=0;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
+function start(){score=0;rocks=[];bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="Score : 0 / "+cfg.goal;dismiss()}
 function flap(){if(mode==="play"){bird.dy=cfg.impulse;wingStartAngle=wingAngle;wingPhase=0;wingActive=true;wingKick=1}}
 function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button id="again">Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 function gift(){mode="gift";show('<h1>Une surprise !</h1><p>Quelque chose t’attend après '+score+' passages…</p><button class="present" id="open" aria-label="Ouvrir le cadeau">🎁</button><p class="muted">Touche le cadeau !</p>');hook("open",function(){card(true)})}
@@ -70,13 +70,13 @@ function newRock(){
 }
 function wingEase(a,b,v){v=Math.max(0,Math.min(1,v));v=v*v*(3-2*v);return a+(b-a)*v}
 function moveWings(dt){
- if(!wingActive){wingAngle=0;return}
+ if(!wingActive){wingAngle=-0.35;return}
  wingPhase=Math.min(1,wingPhase+dt/0.38);
  var progress=wingPhase;
- if(progress<0.27)wingAngle=wingEase(wingStartAngle,0.64,progress/0.27);
- else if(progress<0.59)wingAngle=wingEase(0.64,0.14,(progress-0.27)/0.32);
- else wingAngle=wingEase(0.14,0,(progress-0.59)/0.41);
- if(progress>=1){wingAngle=0;wingActive=false}
+ if(progress<0.27)wingAngle=wingEase(wingStartAngle,0.42,progress/0.27);
+ else if(progress<0.59)wingAngle=wingEase(0.42,-0.77,(progress-0.27)/0.32);
+ else wingAngle=wingEase(-0.77,-0.35,(progress-0.59)/0.41);
+ if(progress>=1){wingAngle=-0.35;wingActive=false}
 }
 function tick(dt){t+=dt;moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
 if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
@@ -143,24 +143,57 @@ function mountainLayer(base,shade,amp,offset){
 
 
 
+
 /*
- * V6.2: Use the complete painted frames. The detached wing was caused by
- * rotating a clipped piece from another pose on top of the idle dragon.
- * Whole-frame animation guarantees the wing belongs to the dragon.
- *
- * The art was painted with the dragon's head at different coordinates,
- * so each pose is registered to the same eye position.
+ * V6.3: separate the painted body and the single animated wing.
+ * A transparent clipped torso removes the baked-in stationary wing,
+ * so wing animation never overlaps another immobile wing.
  */
+function prepareDragonRig(){
+ function makeCanvas(){var q=document.createElement("canvas");q.width=136;q.height=83;return q}
+ bodyLayer=makeCanvas();
+ var b=bodyLayer.getContext("2d");
+ b.save();b.beginPath();
+ b.moveTo(0,0);b.lineTo(136,0);b.lineTo(136,83);b.lineTo(110,83);
+ b.lineTo(105,50);b.lineTo(95,40);b.lineTo(87,38);
+ b.lineTo(80,36);b.lineTo(70,35);b.lineTo(55,35);
+ b.lineTo(35,39);b.lineTo(0,39);b.closePath();b.clip();
+ b.drawImage(artAtlas,141,448,136,83,0,0,136,83);b.restore();
+ // Bring the real belly over the lower edge of the moving-wing mount.
+ b.save();b.beginPath();
+ b.moveTo(78,30);b.lineTo(90,27);b.lineTo(111,30);
+ b.lineTo(111,45);b.lineTo(95,46);b.lineTo(82,41);b.closePath();b.clip();
+ b.drawImage(artAtlas,0,448,136,83,0,0,136,83);b.restore();
+ wingLayer=makeCanvas();
+ var w=wingLayer.getContext("2d");
+ w.save();w.beginPath();
+ w.moveTo(24,14);w.lineTo(32,12);w.lineTo(49,14);
+ w.lineTo(70,18);w.lineTo(89,26);w.lineTo(98,30);
+ w.lineTo(94,35);w.lineTo(92,40);w.lineTo(92,47);
+ w.lineTo(84,51);w.lineTo(74,48);w.lineTo(65,46);
+ w.lineTo(56,43);w.lineTo(49,42);w.lineTo(45,47);
+ w.lineTo(39,45);w.lineTo(40,38);w.lineTo(41,32);
+ w.lineTo(34,24);w.closePath();w.clip();
+ w.drawImage(artAtlas,0,361,136,83,0,0,136,83);w.restore();
+}
 function drawSmoothDragon(){
  var fullW=Math.min(160,Math.max(137,W*.39)),fullH=fullW*.77;
- var frameOrder=[2,1,0,1,2,3,2]; // neutral / up / down / neutral
- var step=wingActive?Math.min(frameOrder.length-1,Math.floor(wingPhase*frameOrder.length)):0;
- var pose=frameOrder[step];
- var sourceX=(pose%2)*141,sourceY=pose<2?361:448;
- var eyesX=[126,120,126,120],eyesY=[59,59,39,34];
- var px=bird.x-fullW*.49+(126-eyesX[pose])*fullW/136;
- var py=bird.y-fullH*.5+(39-eyesY[pose])*fullH/83+Math.sin(t*4)*1.2;
- g.drawImage(artAtlas,sourceX,sourceY,136,83,px,py,fullW,fullH);
+ // Frame 3 is registered to frame 2's eye: the head stays at the same spot.
+ var px=bird.x-fullW*.49+3*fullW/136;
+ var py=bird.y-fullH*.5+10*fullH/83+Math.sin(t*4)*1.2;
+ if(!bodyLayer||!wingLayer){
+   g.drawImage(artAtlas,0,448,136,83,px,py,fullW,fullH);
+   return;
+ }
+ g.save();
+ // Fixed torso and face.
+ g.drawImage(bodyLayer,px,py,fullW,fullH);
+ // The one visible wing rotates at its shoulder. Wing-local pivot (88,47)
+ // is placed at body-local (88,33), so no detached flap beneath the belly.
+ g.translate(px+fullW*88/136,py+fullH*33/83);
+ g.rotate(wingAngle);
+ g.drawImage(wingLayer,-fullW*88/136,-fullH*47/83,fullW,fullH);
+ g.restore();
 }
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.

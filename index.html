@@ -7,7 +7,7 @@
 <title>Premier vol — prototype</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
-#hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-weight:800;font-size:14px}#hud span{background:#fffdf1ce;padding:8px 12px;border-radius:22px;box-shadow:0 8px 25px #183c4425;backdrop-filter:blur(6px);border:1px solid #ffffff75}
+#hud{position:fixed;top:max(14px,env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;pointer-events:none;font-weight:800;font-size:14px}#hud span{background:#222c34dd;color:#f7e5ca;padding:9px 14px;border-radius:25px;box-shadow:0 6px 22px #151b2566;backdrop-filter:blur(6px);border:2px solid #cfb891;font-family:Georgia,serif;letter-spacing:.3px}
 #help{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:12px;right:12px;text-align:center;color:white;text-shadow:0 1px 4px #243f51;pointer-events:none;font-size:13px}
 #overlay{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:#18343cb5;overflow:auto}#overlay.hidden{display:none}
 .panel{background:#fff9ed;width:min(420px,100%);padding:22px 20px;border-radius:25px;border:3px solid #f6dfb5;box-shadow:0 15px 50px #0b232860;text-align:center}
@@ -29,6 +29,18 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 var cfg={goal:8,speed:155,gravity:860,impulse:-295,gap:200,spacing:230};
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record");
+
+ // V4 illustrated game atlas: background, two cliff obstacles and four flight frames.
+ var artAtlas=new Image(),artReady=false;
+ fetch("assets/v4-atlas.b64?v=4")
+   .then(function(response){if(!response.ok)throw Error("atlas HTTP "+response.status);return response.text()})
+   .then(function(b64){
+     artAtlas.onload=function(){artReady=true};
+     artAtlas.onerror=function(){console.warn("Impossible de décoder les graphismes V4")};
+     artAtlas.src="data:image/avif;base64,"+b64.trim();
+   })
+   .catch(function(err){console.warn("Illustrations V4 indisponibles, retour aux dessins V3",err)});
+
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0;
@@ -107,7 +119,38 @@ function mountainLayer(base,shade,amp,offset){
  }
  g.lineTo(W,H);g.closePath();g.fill();
 }
+
+function drawIllustrated(){
+ // The atlas measures 280x532. Coordinates come from the source 400x760 layout (scale 0.7).
+ // Slight horizontal drift adds a gentle feeling of depth.
+ var drift=Math.sin(t*.15)*5;
+ g.drawImage(artAtlas,0,0,193,344,-10+drift,0,W+20,H);
+ // Foreground wave shimmer. This layer scrolls without affecting the far background.
+ g.save();g.strokeStyle="#ffffff45";g.lineWidth=1.2;
+ for(var j=0;j<7;j++){
+   var xx=(j*90-t*18%(W+110)+W+110)%(W+110)-20,yy=H*.81+(j%3)*18;
+   g.beginPath();g.moveTo(xx,yy);g.quadraticCurveTo(xx+12,yy-2,xx+27,yy);g.stroke();
+ }
+ g.restore();
+ // Upper hanging spire and lower moss-covered stone tower.
+ for(var i=0;i<rocks.length;i++){
+   var p=rocks[i],wide=110;
+   g.drawImage(artAtlas,196,0,84,172,p.x-23,-12,wide,Math.max(55,p.top+19));
+   g.drawImage(artAtlas,196,175,84,171,p.x-23,p.bottom-7,wide,Math.max(90,H-p.bottom+78));
+ }
+ if(skin==="dragon"){
+   var phase=wingKick;
+   var frame=phase>.72?0:phase>.51?1:phase>.27?2:phase>.08?3:(Math.floor(t*3)%2===0?2:1);
+   var sx=(frame%2)*141,sy=(frame<2?361:448);
+   // Body remains upright; only the wings change in each hand-drawn frame.
+   g.drawImage(artAtlas,sx,sy,136,83,bird.x-60,bird.y-36+Math.sin(t*4)*1.2,120,73);
+ }else{
+   dragon(bird.x,bird.y,"chat");
+ }
+}
+
 function draw(){
+ if(artReady){drawIllustrated();return;}
  var sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#7bacc2");sky.addColorStop(.55,"#bcd3d7");sky.addColorStop(1,"#dce6da");
  g.fillStyle=sky;g.fillRect(0,0,W,H);
  var sun=g.createRadialGradient(W*.78,H*.17,0,W*.78,H*.17,Math.max(W*.48,140));

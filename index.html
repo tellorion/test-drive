@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V7.6</title>
+<title>Premier vol — V7.7</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -152,9 +152,21 @@ fetch("assets/v7.6-original-cliffs.b64?v=7.6")
   })
   .catch(function(e){console.warn("Original cliffs unavailable",e)});
 
+// Four full-length painted rock silhouettes: two hanging, two standing.
+// The canvas crops the image; no procedural fillers, tiling or distortion.
+fetch("assets/v7.7-long-cliffs.b64?v=7.7")
+  .then(function(r){if(!r.ok)throw Error("long cliffs HTTP "+r.status);return r.text()})
+  .then(function(encoded){
+    var image=new Image();
+    image.onload=function(){cliffLong=image};
+    image.onerror=function(){console.warn("Invalid V7.7 cliffs, falling back to older art")};
+    image.src="data:image/avif;base64,"+encoded.trim();
+  })
+  .catch(function(error){console.warn("Long cliffs unavailable",error)});
+
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),unlocked=saved("premier_vol_chat","0")==="1",skin=saved("premier_vol_skin","dragon"),rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -211,7 +223,7 @@ function drawFlapParticles(){
  }
  g.restore();
 }
-function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.6 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}syncFlightControls()}
+function menu(){mode="menu";show('<div style="font-size:49px">🐉</div><h1>Premier vol</h1><p>Aide ton dragon à traverser les falaises !<br>Appuie sur l’écran pour battre des ailes.</p><p class="muted">V7.7 de test : cadeau après '+cfg.goal+' passages.</p><button id="play">Décoller !</button>'+(unlocked?'<p class="muted" style="margin-bottom:3px">Dragon choisi : '+(skin==="chat"?"🐈 Chat-dragon":"🐉 Dragon noir")+'</p><div><button class="alt" id="skin">Changer de dragon</button><button class="alt" id="giftagain">Revoir le cadeau</button></div>':''));hook("play",start);if(unlocked){hook("skin",function(){skin=skin==="dragon"?"chat":"dragon";save("premier_vol_skin",skin);menu()});hook("giftagain",function(){replayReward=true;gift()})}syncFlightControls()}
 function start(){score=0;rocks=[];visualTapElapsed=.095;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent="⚑ 0 / "+cfg.goal;dismiss();syncFlightControls()}
 function flap(){
  if(mode!=="play")return;
@@ -502,59 +514,24 @@ function drawBanner(x,y,direction){
 
 // Quiet stone continuations go off-screen; the painted cliff tips are always
 // drawn at their original proportions nearest the flight corridor.
-function drawStoneContinuation(cx,top,bottom,width,seed){
- if(bottom<=top)return;
- var left=cx-width*.37,right=cx+width*.37;
- g.save();
- var gradient=g.createLinearGradient(left,0,right,0);
- gradient.addColorStop(0,"#454a52");
- gradient.addColorStop(.30,"#676a6d");
- gradient.addColorStop(.69,"#79736c");
- gradient.addColorStop(1,"#a39779");
- g.beginPath();g.moveTo(left,top);
- for(var yy=top;yy<=bottom+36;yy+=34){
-  g.lineTo(left+width*.04*Math.sin(yy*.05+seed),Math.min(yy,bottom));
- }
- g.lineTo(right,bottom);
- for(var yy=bottom;yy>=top-36;yy-=34){
-  g.lineTo(right-width*.065*Math.sin(yy*.047+seed*1.4),Math.max(yy,top));
- }
- g.closePath();g.fillStyle=gradient;g.fill();
- // Wide angular stone facets, not repeated grass or distorted sprite art.
- g.fillStyle="rgba(22,29,40,.15)";
- g.beginPath();g.moveTo(cx-width*.18,top);g.lineTo(cx+width*.015,top+10);
- g.lineTo(cx-width*.02,bottom);g.lineTo(cx-width*.28,bottom);g.closePath();g.fill();
- g.strokeStyle="rgba(33,39,44,.24)";g.lineWidth=2;
- for(var yy=top+69;yy<bottom;yy+=110){
-  var dx=Math.sin(seed+yy*.022)*width*.12;
-  g.beginPath();g.moveTo(cx-width*.25,yy);
-  g.lineTo(cx+dx,yy+13);g.lineTo(cx+width*.25,yy-8);
-  g.stroke();
- }
- g.restore();
-}
-function drawOriginalRock(p){
- var variant=p.kind||0,centerX=p.x+32;
- var width=Math.min(153,Math.max(122,W*.37))*(1+[0,.045,-.025,.018][variant]);
- var topWhich=[0,1,0,1][variant];
- var bottomWhich=[1,0,0,1][variant];
- var topH=width*215/230;
- var sourceBottomH=bottomWhich===0?270:289;
- var bottomH=width*sourceBottomH/230;
- var topY=p.top-topH;
- var bottomY=p.bottom;
- // Each rock cap/tip uses uniform scaling; no tall stretching.
- drawStoneContinuation(centerX,-16,topY+width*.22,width,variant+.5);
- drawStoneContinuation(centerX,bottomY+bottomH*.73,H+35,width,variant+2.5);
- g.save();
- g.drawImage(cliffOriginal,5+topWhich*240,0,230,215,
-    centerX-width/2,topY,width,topH);
- g.drawImage(cliffOriginal,5+bottomWhich*240,300,230,sourceBottomH,
-    centerX-width/2,bottomY,width,bottomH);
- g.restore();
+// A single full-height sprite is translated for each obstacle.
+// Each source cell is 280 × 1450, preserving its original aspect ratio.
+// Top sprites end at p.top; standing pillars begin at p.bottom.
+// Extra art goes beyond the viewport and canvas handles all cropping.
+function drawLongRock(p){
+ var variant=p.kind||0;
+ var width=Math.min(153,Math.max(125,W*.375))*(1+[0,.035,-.025,.015][variant]);
+ var height=width*1450/280;
+ var cx=p.x+32;
+ var topVariant=variant%2;
+ var bottomVariant=Math.floor(variant/2)%2;
+ g.drawImage(cliffLong,topVariant*280,0,280,1450,
+    cx-width/2,p.top-height,width,height);
+ g.drawImage(cliffLong,bottomVariant*280,1450,280,1450,
+    cx-width/2,p.bottom,width,height);
 }
 function drawIllustratedRock(p){
- if(cliffOriginal){drawOriginalRock(p);return}
+ if(cliffLong){drawLongRock(p);return}
  var variant=p.kind||0;
  var width=Math.min(158,Math.max(127,W*.395))*(1+[-.045,.02,-.005,-.025][variant]);
  var centerX=p.x+32,flipped=(variant%2)===1;

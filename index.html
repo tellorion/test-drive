@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8 (test)</title>
+<title>Premier vol — V8.1 (test)</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}canvas{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
 [hidden]{display:none!important}
 #hud{position:fixed;z-index:4;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;height:58px;pointer-events:none}
@@ -14,11 +14,11 @@
 #pauseBtn{pointer-events:auto;position:absolute;top:0;left:0;width:53px;height:53px;min-height:0;margin:0;padding:0;font:bold 26px Georgia,serif;display:grid;place-items:center;touch-action:manipulation}
 #titlePlaque{position:absolute;top:0;left:50%;transform:translateX(-50%);height:52px;min-width:172px;display:flex;align-items:center;justify-content:center;gap:9px;padding:5px 18px;font-size:21px;font-weight:bold;white-space:nowrap}
 #titlePlaque .flourish{font-size:15px;color:#ad997a}
-#titlePlaque .dragon-mark{font-size:20px;filter:grayscale(1) sepia(.7)}
+#titlePlaque .dragon-mark{font-size:20px;filter:grayscale(1) sepia(.7)}#hudSkinPortrait{position:static;inset:auto;display:block;width:29px;height:29px;border-radius:50%;border:1px solid #bd9d6c;flex:none}
 #progressPlaque{position:absolute;right:0;top:0;min-width:116px;min-height:52px;padding:6px 15px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.08}
 #score{font-size:20px;font-weight:bold;white-space:nowrap}
 #record{font-size:10px;font-family:system-ui,sans-serif;font-weight:550;color:#ddcba9;letter-spacing:0;margin-top:3px;white-space:nowrap}
-#skinQuick{position:fixed;z-index:4;left:16px;bottom:max(17px,env(safe-area-inset-bottom));padding:5px 16px 5px 6px;margin:0;display:flex;align-items:center;gap:9px;max-width:250px;min-height:56px;font-weight:700;touch-action:manipulation}
+#skinQuick{display:none!important;position:fixed;z-index:4;left:16px;bottom:max(17px,env(safe-area-inset-bottom));padding:5px 16px 5px 6px;margin:0;display:flex;align-items:center;gap:9px;max-width:250px;min-height:56px;font-weight:700;touch-action:manipulation}
 #skinQuick:disabled{opacity:.7;cursor:default}
 .skin-medallion{width:44px;height:44px;border-radius:50%;border:2px solid #d3bc96;display:grid;place-items:center;font-size:23px;background:rgba(17,26,39,.5);filter:grayscale(.4)}
 #skinLabel{font-size:15px;white-space:nowrap}
@@ -27,7 +27,7 @@
  #hud{left:9px;right:9px;top:max(10px,env(safe-area-inset-top))}
  #pauseBtn{width:43px;height:43px;font-size:23px}
  #titlePlaque{min-width:0;height:44px;padding:5px 10px;gap:4px;font-size:14px}
- #titlePlaque .flourish{font-size:10px}#titlePlaque .dragon-mark{font-size:16px}
+ #titlePlaque .flourish{font-size:10px}#titlePlaque .dragon-mark{font-size:16px}#hudSkinPortrait{width:23px;height:23px}
  #progressPlaque{min-width:88px;min-height:44px;padding:5px 9px}
  #score{font-size:16px}#record{font-size:9px}
  #skinQuick{min-height:45px;bottom:max(12px,env(safe-area-inset-bottom));padding:3px 12px 3px 3px;gap:7px}
@@ -64,22 +64,22 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 @media(prefers-reduced-motion:reduce){.treasure,.card-rise{animation:none}}
 
 /* V8: the three characters are selected only before flight. */
-.skin-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 11px}
-.panel .skin-choice{min-width:0;min-height:105px;border:2px solid #cdb894;border-radius:16px;margin:0;padding:8px 2px;color:#f6ebd6;background:linear-gradient(160deg,#353b48,#192536);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:0 2px 9px #15243125;font-size:12px;font-family:Georgia,serif}
-.skin-choice.selected{border-color:#f1c67e;box-shadow:0 0 0 2px #c89b43aa,inset 0 0 12px #dcb55f33}
-.skin-choice:disabled{opacity:.49;filter:grayscale(.55)}
-.skin-choice canvas{display:block;width:57px;height:57px;border-radius:50%}
-.skin-choice small{font-size:10px;color:#dacaa8}
-.reward-medal{width:142px;height:142px;margin:9px auto;display:block}
+.skin-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,20px);margin:18px 0 13px;align-items:start}
+.panel .skin-choice{min-width:0;min-height:0;border:0;border-radius:12px;margin:0;padding:4px 0 8px;color:#29434a;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;box-shadow:none;font-size:14px;font-family:Georgia,serif;touch-action:manipulation}
+.skin-choice.selected canvas{outline:3px solid #c9a165;outline-offset:3px}.skin-choice:focus-visible{outline:2px solid #bb9d65;outline-offset:3px}
+.skin-choice:disabled{opacity:.52;filter:grayscale(.7)}
+.skin-choice canvas{display:block;position:static;inset:auto;width:clamp(62px,20vw,88px);height:clamp(62px,20vw,88px);border-radius:50%;border:2px solid #bca27b;box-shadow:0 2px 9px #3d3f4d32;flex:none}
+.skin-choice strong{font-size:14px;line-height:1.1}.skin-choice small{font-size:11px;color:#816d55}
+.reward-medal{width:114px;height:114px;position:static;inset:auto;margin:12px auto 15px;display:block;border-radius:50%;border:2px solid #c3a36c;box-shadow:0 3px 14px #161a2230}.discovery-card h1{margin:6px 0 10px;font-size:clamp(24px,6vw,30px);line-height:1.2}.discovery-card p{margin:9px auto}.discovery-card{display:flex;flex-direction:column;align-items:center}.discovery-card .reward-symbol{margin:0 0 9px}
 #v8-reset{font-size:11px;min-height:30px;padding:6px 10px;margin-top:5px;color:#677078;background:#eee4d5}
-@media(max-width:370px){.skin-choice canvas{width:49px;height:49px}.panel .skin-choice{min-height:94px}}
+@media(max-width:370px){.skin-choice canvas{width:57px;height:57px}.panel .skin-choice{min-height:0}}
 </style>
 </head>
 <body>
 <canvas id="game" aria-label="Jeu de vol : touchez pour faire battre les ailes du dragon"></canvas>
 <div id="hud" aria-label="Contrôles du vol">
  <button id="pauseBtn" class="ui-plaque" type="button" aria-label="Mettre en pause" hidden>Ⅱ</button>
- <div id="titlePlaque" class="ui-plaque"><span class="flourish">❧</span><span class="dragon-mark">🐉</span><span>Premier vol</span><span class="flourish">❧</span></div>
+ <div id="titlePlaque" class="ui-plaque"><span class="flourish">❧</span><canvas id="hudSkinPortrait" width="148" height="148" data-skin-icon="dragon" aria-hidden="true"></canvas><span>Premier vol</span><span class="flourish">❧</span></div>
  <div id="progressPlaque" class="ui-plaque"><span id="score">⚑ 0 / 8</span><span id="record">Record : 0</span></div>
 </div>
 <button id="skinQuick" class="ui-plaque" type="button" aria-label="Changer de dragon" disabled hidden><span class="skin-medallion" id="skinGlyph">🐉</span><span id="skinLabel">Dragon à débloquer</span></button>
@@ -199,8 +199,10 @@ function syncFlightControls(){
  pauseBtn.hidden=!(mode==="play"||mode==="pause");
  pauseBtn.textContent=mode==="pause"?"▶":"Ⅱ";
  pauseBtn.setAttribute("aria-label",mode==="pause"?"Reprendre":"Mettre en pause");
- // Skin selection is only possible on the menu, never during a run.
+ // The menu is the only place skins can be changed; no corner switch.
  skinQuick.hidden=true;skinQuick.disabled=true;
+ document.getElementById("hudSkinPortrait").setAttribute("data-skin-icon",skin);
+ paintSkinIcons();
 }
 function pauseFlight(){
  if(mode!=="play")return;
@@ -263,7 +265,7 @@ function skinButton(name){
  var available=isAvailable(name);
  return '<button class="skin-choice'+(skin===name?" selected":"")+'" id="choose-'+name+'" '+(available?'':'disabled')+
  ' aria-label="'+labelOf(name)+(available?'':' verrouillé')+'">'+iconCanvas(name)+
- '<strong>'+labelOf(name)+'</strong><small>'+(available?(skin===name?"Sélectionné":"Choisir"):"🔒 Verrouillé")+'</small></button>';
+ '<strong>'+labelOf(name)+(available?'':' 🔒')+'</strong></button>';
 }
 function menu(){
  mode="menu";
@@ -315,7 +317,7 @@ function completeDiscovery(){
  var title=found==="sirius"?"Sirius découvert !":"Orion retrouvé !";
  var story=found==="sirius"?"Le grand chat noir t'attend sur le canapé.":
  "Il était bien caché sous la couverture rose !";
- show('<div class="card-rise"><div class="reward-symbol">✦ Nouvelle rencontre ✦</div>'+
+ show('<div class="card-rise discovery-card"><div class="reward-symbol">✦ Nouvelle rencontre ✦</div>'+
   '<h1>'+title+'</h1>'+iconCanvas(found,"reward-medal")+
   '<p>'+story+'</p><p class="muted">Nouveau compagnon débloqué ! (Version de test)</p>'+
   '<button id="equip">Choisir '+labelOf(found)+'</button><button class="alt" id="toMenu">Retour au menu</button></div>');

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.2 (test)</title>
+<title>Premier vol — V8.3 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -113,7 +113,7 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
      img.onload=function(){
        if(img.width!==720||img.height!==272)throw Error("Unexpected V8.1 cat art dimensions");
        catRig81=img;
-       try{catRigClean=cleanCatRigPixels(img)}catch(err){catRigClean=null;console.warn('Cat pixel cleanup unavailable',err)};
+       try{catRigClean=repairCatBackPixels(cleanCatRigPixels(img))}catch(err){catRigClean=null;console.warn('Cat pixel cleanup unavailable',err)};
      };
      img.onerror=function(){console.warn("V8.1 cat images unavailable: previous test sprites remain available")};
      img.src="data:image/avif;base64,"+encoded.trim();
@@ -290,7 +290,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.2 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.3 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -727,7 +727,101 @@ function cleanCatRigPixels(src){
  }
  ctx.putImageData(img,0,0);return cv;
 }
+
+// V8.3: the early cat sprite extraction retained triangular wing stumps
+// in the otherwise stationary back texture. Repair only this narrow area
+// once at load, using fur pixels from the same cat (no generated artwork).
+function repairCatBackPixels(canvas){
+ var c2=document.createElement("canvas");c2.width=720;c2.height=272;
+ var k=c2.getContext("2d",{willReadFrequently:true});
+ k.drawImage(canvas,0,0);
+ var im=k.getImageData(0,0,720,272),data=im.data;
+ var original=new Uint8ClampedArray(data);
+ var profiles=[
+   [[121,82],[130,80],[139,78],[150,75],[160,73],[170,71],[181,68],[188,67]],
+   [[112,81],[118,80],[130,79],[140,77],[150,74],[159,69],[166,65],[174,65]]
+ ];
+ for(var row=0;row<2;row++){
+  var profile=profiles[row],first=profile[0][0],last=profile[profile.length-1][0];
+  for(var x=first;x<last;x++){
+   var j=0;
+   while(j<profile.length-2&&profile[j+1][0]<x)j++;
+   var p=profile[j],q=profile[j+1],u=(x-p[0])/(q[0]-p[0]);
+   var top=p[1]+(q[1]-p[1])*u+Math.sin(x*.25)*.24;
+   var fadeX=Math.min(1,(x-first)/7,(last-x)/7);
+   for(var y=36;y<Math.ceil(top);y++)data[((row*136+y)*720+x)*4+3]=0;
+   for(var y=Math.ceil(top);y<Math.min(116,top+17);y++){
+    var dy=y-top;
+    var sampleY=Math.min(133,Math.floor(y+Math.max(3,12-dy*.1)));
+    var i=((row*136+y)*720+x)*4;
+    var src=((row*136+sampleY)*720+Math.max(0,x-1))*4;
+    if(original[src+3]<140)continue;
+    var fadeY=dy<1?Math.max(0,dy):dy>11?Math.max(0,(17-dy)/6):1;
+    var blend=fadeX*fadeY;
+    for(var channel=0;channel<3;channel++){
+      data[i+channel]=original[src+channel]*blend+original[i+channel]*(1-blend);
+    }
+    data[i+3]=Math.max(data[i+3],Math.floor(original[src+3]*blend));
+   }
+  }
+ }
+ k.putImageData(im,0,0);
+ return c2;
+}
 function drawCatAt(x,y,name){
+ // Reuse the exact V7.4 base-dragon wing art and the existing wingAngle
+ // animation curve. Nothing in the base-dragon renderer is modified.
+ if(catRig81&&dragonRigHiRes){
+  var art=catRigClean||catRig81;
+  var row=name==="sirius"?0:1;
+  var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.86:1),h=w*136/240;
+  var px=x-w*.50,py=y+visualTapOffset-h*.51;
+  var pixelRatio=Math.min(window.devicePixelRatio||1,2);
+  px=Math.round(px*pixelRatio)/pixelRatio;
+  py=Math.round(py*pixelRatio)/pixelRatio;
+  var near=name==="sirius"?[149.42,77.93]:[126.91,73.97];
+  var far=name==="sirius"?[175.14,75.69]:[155.65,71.30];
+  var baseWing=dragonRigHiRes;
+  var wingWidth=w*.90,wingHeight=wingWidth*180/280;
+  function catBody(){
+   g.drawImage(art,0,row*136,240,136,px,py,w,h);
+  }
+  function sharedWing(pin,angle,scale){
+   g.save();
+   g.translate(px+w*pin[0]/240,py+h*pin[1]/136);
+   g.rotate(angle);
+   g.scale(scale,scale);
+   g.drawImage(baseWing,280,0,280,180,
+       -wingWidth*190/280,-wingHeight*116/180,wingWidth,wingHeight);
+   g.restore();
+  }
+  g.save();
+  // Same 2-wing depth, full amplitude and glide pose as the base dragon.
+  g.globalAlpha=.58;
+  sharedWing(far,wingAngle*.80-.12,.83);
+  g.globalAlpha=1;
+  catBody();
+  sharedWing(near,wingAngle*1.03-.02,1.025);
+  // The fixed fur shoulder covers only the hinge, like the base dragon's
+  // foreground head overlay; it does not redraw a stationary wing.
+  g.save();
+  g.beginPath();
+  g.ellipse(px+w*(near[0]+3)/240,py+h*(near[1]+4)/136,
+     w*.045,h*.091,-.18,0,Math.PI*2);
+  g.clip();
+  catBody();
+  g.restore();
+  // Ensure the expressive face always stays in front of the flying wing.
+  g.save();
+  g.beginPath();
+  g.ellipse(px+w*.875,py+h*.51,w*.145,h*.34,-.06,0,Math.PI*2);
+  g.clip();
+  catBody();
+  g.restore();
+  g.restore();
+  return;
+ }
+
  if(catRig81){
   var art=catRigClean||catRig81;
   var row=name==="sirius"?0:1;

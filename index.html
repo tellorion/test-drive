@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.3 (test)</title>
+<title>Premier vol — V8.4 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -138,7 +138,11 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
    .then(function(r){if(!r.ok)throw Error("dragon rig HTTP "+r.status);return r.text()})
    .then(function(encoded){
       var img=new Image();
-      img.onload=function(){dragonRigHiRes=img};
+      img.onload=function(){
+        dragonRigHiRes=img;
+        try{catWingClean=cleanCatWingPixels(img)}
+        catch(e){catWingClean=null;console.warn("Cat wing edge cleanup skipped",e)}
+      };
       img.onerror=function(){console.warn("Rig haute résolution invalide; rendu précédent conservé")};
       img.src="data:image/avif;base64,"+encoded.trim();
    })
@@ -203,7 +207,7 @@ fetch("assets/v8-cat-atlas.b64?v=8")
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,catWingClean=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -290,7 +294,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.3 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.4 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -731,42 +735,97 @@ function cleanCatRigPixels(src){
 // V8.3: the early cat sprite extraction retained triangular wing stumps
 // in the otherwise stationary back texture. Repair only this narrow area
 // once at load, using fur pixels from the same cat (no generated artwork).
+// Only the cats use this copy of the base dragon's wing.
+// Remove detached islands and near-invisible edge pixels from its art cell;
+// the base dragon renderer and its original source image remain untouched.
+function cleanCatWingPixels(rig){
+ var out=document.createElement("canvas");out.width=280;out.height=180;
+ var ctx=out.getContext("2d",{willReadFrequently:true});
+ ctx.drawImage(rig,280,0,280,180,0,0,280,180);
+ var im=ctx.getImageData(0,0,280,180),d=im.data;
+ var n=280*180,seen=new Uint8Array(n),largest=[],queue=new Int32Array(n);
+ for(var i=0;i<n;i++){
+   if(seen[i]||d[i*4+3]<56)continue;
+   var first=0,last=1,component=[];seen[i]=1;queue[0]=i;
+   while(first<last){
+     var p=queue[first++],x=p%280,y=(p/280)|0;
+     component.push(p);
+     for(var yy=-1;yy<=1;yy++)for(var xx=-1;xx<=1;xx++){
+       var nx=x+xx,ny=y+yy;
+       if(nx<0||nx>=280||ny<0||ny>=180)continue;
+       var k=ny*280+nx;
+       if(!seen[k]&&d[k*4+3]>=56){seen[k]=1;queue[last++]=k}
+     }
+   }
+   if(component.length>largest.length)largest=component;
+ }
+ if(largest.length<100)return out;
+ var keep=new Uint8Array(n);
+ for(var j=0;j<largest.length;j++){
+   var p=largest[j],x=p%280,y=(p/280)|0;
+   for(var yy=-2;yy<=2;yy++)for(var xx=-2;xx<=2;xx++){
+     var nx=x+xx,ny=y+yy;
+     if(nx>=0&&nx<280&&ny>=0&&ny<180)keep[ny*280+nx]=1;
+   }
+ }
+ for(var p=0;p<n;p++){
+   if(!keep[p]||d[p*4+3]<14)d[p*4+3]=0;
+ }
+ ctx.putImageData(im,0,0);
+ return out;
+}
+// Reconstruct a continuous upper-back fur silhouette on the cat body layers.
+// Both cats' original faces, paws, tails and colors stay unchanged. We replace
+// only the old wing-cut triangles with color sampled from adjacent real fur.
 function repairCatBackPixels(canvas){
- var c2=document.createElement("canvas");c2.width=720;c2.height=272;
- var k=c2.getContext("2d",{willReadFrequently:true});
- k.drawImage(canvas,0,0);
- var im=k.getImageData(0,0,720,272),data=im.data;
- var original=new Uint8ClampedArray(data);
- var profiles=[
-   [[121,82],[130,80],[139,78],[150,75],[160,73],[170,71],[181,68],[188,67]],
-   [[112,81],[118,80],[130,79],[140,77],[150,74],[159,69],[166,65],[174,65]]
+ var cv=document.createElement("canvas");cv.width=720;cv.height=272;
+ var ctx=cv.getContext("2d",{willReadFrequently:true});
+ ctx.drawImage(canvas,0,0);
+ var img=ctx.getImageData(0,0,720,272),d=img.data;
+ var source=new Uint8ClampedArray(d),cell=240,cellH=136;
+ var paths=[
+   [[99,82],[108,81],[119,80],[129,81],[138,79],[150,75],[162,72],[173,70],[184,67],[192,64]],
+   [[81,89],[90,86],[102,83],[116,82],[129,80],[142,77],[152,74],[164,70],[176,65]]
  ];
  for(var row=0;row<2;row++){
-  var profile=profiles[row],first=profile[0][0],last=profile[profile.length-1][0];
-  for(var x=first;x<last;x++){
-   var j=0;
-   while(j<profile.length-2&&profile[j+1][0]<x)j++;
-   var p=profile[j],q=profile[j+1],u=(x-p[0])/(q[0]-p[0]);
-   var top=p[1]+(q[1]-p[1])*u+Math.sin(x*.25)*.24;
-   var fadeX=Math.min(1,(x-first)/7,(last-x)/7);
-   for(var y=36;y<Math.ceil(top);y++)data[((row*136+y)*720+x)*4+3]=0;
-   for(var y=Math.ceil(top);y<Math.min(116,top+17);y++){
-    var dy=y-top;
-    var sampleY=Math.min(133,Math.floor(y+Math.max(3,12-dy*.1)));
-    var i=((row*136+y)*720+x)*4;
-    var src=((row*136+sampleY)*720+Math.max(0,x-1))*4;
-    if(original[src+3]<140)continue;
-    var fadeY=dy<1?Math.max(0,dy):dy>11?Math.max(0,(17-dy)/6):1;
-    var blend=fadeX*fadeY;
-    for(var channel=0;channel<3;channel++){
-      data[i+channel]=original[src+channel]*blend+original[i+channel]*(1-blend);
-    }
-    data[i+3]=Math.max(data[i+3],Math.floor(original[src+3]*blend));
+  var points=paths[row],x0=points[0][0],x1=points[points.length-1][0];
+  for(var x=x0;x<=x1;x++){
+   var k=0;
+   while(k<points.length-2&&x>points[k+1][0])k++;
+   var a=points[k],b=points[k+1],u=(x-a[0])/(b[0]-a[0]);
+   var top=a[1]+(b[1]-a[1])*u+.28*Math.sin(x*.63);
+   var blendX=Math.min(1,Math.max(0,(x-x0)/7),Math.max(0,(x1-x)/8));
+   if(blendX<=0)continue;
+   // The obsolete triangular wing stumps must disappear above the new back.
+   for(var y=37;y<Math.ceil(top);y++){
+    var pos=((row*cellH+y)*720+x)*4;
+    d[pos+3]=Math.floor(d[pos+3]*(1-blendX));
+   }
+   // Grow a short strip of real, texture-matched fur just under the edge.
+   // The 33px blend prevents a rectangular patch edge on the torso.
+   for(var y=Math.floor(top);y<Math.min(132,top+34);y++){
+     var dist=y-top;
+     var fade=dist<1?Math.max(0,dist+1):dist>19?Math.max(0,(34-dist)/15):1;
+     var strength=blendX*fade;
+     if(strength<=0)continue;
+     var sampleY=Math.min(133,Math.floor(y+Math.max(5,15-dist*.14)));
+     var src=((row*cellH+sampleY)*720+x)*4;
+     if(source[src+3]<115){
+       for(var next=sampleY+1;next<134;next++){
+        var probe=((row*cellH+next)*720+x)*4;
+        if(source[probe+3]>=115){src=probe;break}
+       }
+     }
+     if(source[src+3]<115)continue;
+     var dst=((row*cellH+y)*720+x)*4;
+     for(var ch=0;ch<3;ch++)
+       d[dst+ch]=Math.round(source[src+ch]*strength+source[dst+ch]*(1-strength));
+     d[dst+3]=Math.max(d[dst+3],Math.round(source[src+3]*strength));
    }
   }
  }
- k.putImageData(im,0,0);
- return c2;
+ ctx.putImageData(img,0,0);
+ return cv;
 }
 function drawCatAt(x,y,name){
  // Reuse the exact V7.4 base-dragon wing art and the existing wingAngle
@@ -782,6 +841,7 @@ function drawCatAt(x,y,name){
   var near=name==="sirius"?[149.42,77.93]:[126.91,73.97];
   var far=name==="sirius"?[175.14,75.69]:[155.65,71.30];
   var baseWing=dragonRigHiRes;
+  var wingArt=catWingClean||baseWing;
   var wingWidth=w*.90,wingHeight=wingWidth*180/280;
   function catBody(){
    g.drawImage(art,0,row*136,240,136,px,py,w,h);
@@ -791,8 +851,12 @@ function drawCatAt(x,y,name){
    g.translate(px+w*pin[0]/240,py+h*pin[1]/136);
    g.rotate(angle);
    g.scale(scale,scale);
-   g.drawImage(baseWing,280,0,280,180,
-       -wingWidth*190/280,-wingHeight*116/180,wingWidth,wingHeight);
+   if(catWingClean){
+     g.drawImage(wingArt,-wingWidth*190/280,-wingHeight*116/180,wingWidth,wingHeight);
+   }else{
+     g.drawImage(baseWing,280,0,280,180,
+         -wingWidth*190/280,-wingHeight*116/180,wingWidth,wingHeight);
+   }
    g.restore();
   }
   g.save();

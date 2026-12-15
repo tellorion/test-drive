@@ -711,10 +711,10 @@ function drawCatAt(x,y,name){
   g.save();
   // The far wing stays behind a fixed torso and is slightly less prominent.
   g.globalAlpha=.78;
-  movingWing(2,pins.far,movement*.56);
+  movingWing(2,pins.far,movement*.32);
   g.globalAlpha=1;
   part(0);
-  movingWing(1,pins.near,movement*.68);
+  movingWing(1,pins.near,movement*.45);
   g.restore();
   return;
  }

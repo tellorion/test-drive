@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V9.1 (test)</title>
+<title>Premier vol — V9.2 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -88,11 +88,11 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 <script>
 (function(){
 "use strict";
-// V9.1: keep the approved flight arc, tighten the corridor, and increasingly
-// require active altitude changes between successive obstacles.
-var cfg={goal:5,speed:155,gravity:1080,impulse:-385,spacing:270,
-         gapStart:174,gapEnd:144,shiftMinStart:40,shiftMinEnd:110,
-         shiftMaxStart:108,shiftMaxEnd:190,rampLength:22};
+// V9.2: approachable normal difficulty between V9.0 and V9.1; retain
+// the approved flight arc and reserve the sharper transitions for later.
+var cfg={goal:5,speed:155,gravity:1080,impulse:-385,spacing:278,
+         gapStart:182,gapEnd:155,shiftMinStart:33,shiftMinEnd:94,
+         shiftMaxStart:96,shiftMaxEnd:178,rampLength:26};
 var rockOrdinal=0,previousGapCenter=null;
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record"),toast=document.getElementById("toast");
@@ -327,7 +327,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V9.1 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V9.2 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -404,13 +404,13 @@ function planObstacle(index,previous,width,height,longArt,random){
   var up=from-min,down=max-from;
   // Select a deliberate climb or descent, adapting to the actual space
   // available in either direction (including short phone viewports).
-  var stepMax=Math.min(mix(cfg.shiftMaxStart,cfg.shiftMaxEnd,difficulty),range*.74,Math.max(up,down));
+  var stepMax=Math.min(mix(cfg.shiftMaxStart,cfg.shiftMaxEnd,difficulty),range*.60,Math.max(up,down));
   var stepMin=Math.min(mix(cfg.shiftMinStart,cfg.shiftMinEnd,difficulty),stepMax);
   // Later transitions often have no shared safe flying altitude. Merely
   // maintaining height through both gaps won't work: the player must climb
   // or descend. Limit the intended change to the available, reachable range.
-  if(index>=4&&random()<mix(.40,.85,difficulty)){
-   var separation=(obstacleGap(index-1,height)+gap)/2-2*bird.r+8;
+  if(index>=6&&random()<mix(.15,.43,difficulty)){
+   var separation=(obstacleGap(index-1,height)+gap)/2-2*bird.r+4;
    stepMin=Math.min(stepMax,Math.max(stepMin,separation));
   }
   var direction=up<stepMin?1:down<stepMin?-1:random()<.5?-1:1;

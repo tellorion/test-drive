@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V9.4 (test)</title>
+<title>Premier vol — V10.0 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -79,6 +79,20 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 .reward-medal{width:114px;height:114px;position:static;inset:auto;margin:12px auto 15px;display:block;border-radius:50%;border:0;box-shadow:0 3px 14px #161a2230}.discovery-card h1{margin:6px 0 10px;font-size:clamp(24px,6vw,30px);line-height:1.2}.discovery-card p{margin:9px auto}.discovery-card{display:flex;flex-direction:column;align-items:center}.discovery-card .reward-symbol{margin:0 0 9px}
 #v8-reset{font-size:11px;min-height:30px;padding:6px 10px;margin-top:5px;color:#677078;background:#eee4d5}
 @media(max-width:370px){.skin-choice canvas{width:57px;height:57px}.panel .skin-choice{min-height:0}}
+
+/* V10: small flight inventory and a four-by-four achievement board. */
+#collectCount{position:absolute;top:100%;right:0;margin-top:6px;padding:4px 9px;font:700 12px system-ui,sans-serif;white-space:nowrap}
+.achievement-link{background:transparent!important;color:#826539!important;border:1px solid #d7bf96!important;font:700 15px Georgia,serif!important;min-height:40px!important;padding:8px 15px!important}
+.achievement-board{display:grid;gap:10px;margin:15px 0;text-align:left}
+.achievement-row-title{font:700 13px Georgia,serif;color:#866a42;margin-bottom:5px}
+.achievement-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.achievement-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;min-height:67px;padding:5px 2px;border:1px solid #ddd1b9;border-radius:10px;background:#eee8dc;color:#7b7972;text-align:center;line-height:1.15}
+.achievement-tile.earned{background:linear-gradient(145deg,#fff2c8,#e9cea0);color:#63491e;border-color:#c6a05e;box-shadow:inset 0 0 8px #fff6da}
+.achievement-tile .mark{font-size:18px;line-height:1.2;color:#a9a299}
+.achievement-tile.earned .mark{color:#a97827}
+.achievement-tile strong{font:700 clamp(10px,2.9vw,12px) Georgia,serif;overflow-wrap:anywhere}
+.achievement-tile small{font:600 10px system-ui,sans-serif;color:inherit;opacity:.9;margin-top:4px}
+@media(max-width:370px){.achievement-tile{min-height:60px}.achievement-board{gap:7px}}
 </style>
 </head>
 <body>
@@ -86,7 +100,7 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 <div id="hud" aria-label="Contrôles du vol">
  <button id="pauseBtn" class="ui-plaque" type="button" aria-label="Mettre en pause" hidden>Ⅱ</button>
  <div id="titlePlaque" class="ui-plaque"><span class="flourish">❧</span><canvas id="hudSkinPortrait" width="148" height="148" data-skin-icon="dragon" aria-hidden="true"></canvas><span>Premier vol</span><span class="flourish">❧</span></div>
- <div id="progressPlaque" class="ui-plaque"><span id="score">⚑ 0 / 8</span><span id="record">Record : 0</span></div>
+ <div id="progressPlaque" class="ui-plaque"><span id="score">⚑ 0 / 8</span><span id="record">Record : 0</span><span id="collectCount" class="ui-plaque" hidden>✦ 0</span></div>
 </div>
 <button id="skinQuick" class="ui-plaque" type="button" aria-label="Changer de dragon" disabled hidden><span class="skin-medallion" id="skinGlyph">🐉</span><span id="skinLabel">Dragon à débloquer</span></button>
 <div id="help">Touchez l'écran pour battre des ailes</div><div id="toast" role="status" aria-live="polite"></div>
@@ -261,16 +275,164 @@ fetch("assets/v9.4-couch-webp.b64?v=9.4")
    image.src="data:image/webp;base64,"+encoded.trim();
  }).catch(function(e){console.warn("Illustration du canapé indisponible",e)});
 
+// Four illustrated props in a single transparent atlas: fish, swab, cheese, bauble.
+var collectibleArt=null;
+fetch("assets/v10-collectibles-webp.b64?v=10")
+ .then(function(r){if(!r.ok)throw Error("collectibles HTTP "+r.status);return r.text()})
+ .then(function(encoded){
+   var image=new Image();
+   image.onload=function(){if(image.width===512&&image.height===128)collectibleArt=image};
+   image.src="data:image/webp;base64,"+encoded.trim();
+ }).catch(function(e){console.warn("Illustrations des objets indisponibles",e)});
+
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,catBodies86=null,catWingClean=null,catBodies85=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
 var bird={x:110,y:330,dy:0,r:19};
+var collectCount=document.getElementById("collectCount");
+var collectibles=[],pickupEffects=[],runCollected=0,pickupStreak=0,orionItemIndex=0;
+var collectibleSeed=Date.now()>>>0;
+var achievementKey="premier_vol_achievements_v10";
+var achievementStats=loadAchievementStats();
+var achievementRows=[
+ {label:"Passages en un vol",mark:"⚑",stat:"distance",goals:[5,10,20,40],names:["Premier vol","Explorateur","Haut vol","As du ciel"]},
+ {label:"Objets ramassés au total",mark:"✦",stat:"total",goals:[5,25,50,100],names:["Curieux","Chasseur","Collectionneur","Trésor"]},
+ {label:"Objets consécutifs",mark:"◆",stat:"streak",goals:[2,4,8,12],names:["Duo","Belle série","Sans faute","En rafale"]},
+ {label:"Difficultés · 10 passages",mark:"★",stat:"difficulty",goals:[10,10,10,10],names:["Facile","Moyen","Difficile","Très difficile"]}
+];
+function loadAchievementStats(){
+ var clean={distance:Math.max(0,record||0),total:0,streak:0,difficulty:{easy:0,medium:0,hard:0,"very-hard":0}};
+ try{
+   var old=JSON.parse(saved(achievementKey,"null"));
+   if(!old||typeof old!=="object")return clean;
+   ["distance","total","streak"].forEach(function(key){clean[key]=Math.max(0,Math.floor(Number(old[key])||0))});
+   difficultyNames.forEach(function(key){clean.difficulty[key]=Math.max(0,Math.floor(Number((old.difficulty||{})[key])||0))});
+ }catch(e){}
+ return clean;
+}
+function achievementValue(row,i){
+ return row.stat==="difficulty"?achievementStats.difficulty[difficultyNames[i]]:achievementStats[row.stat];
+}
+function unlockedAchievements(){
+ var unlocked=[];
+ achievementRows.forEach(function(row){row.goals.forEach(function(goal,i){
+   if(achievementValue(row,i)>=goal)unlocked.push(row.names[i]);
+ })});
+ return unlocked;
+}
+function changeAchievements(change){
+ var before=unlockedAchievements();
+ change();save(achievementKey,JSON.stringify(achievementStats));
+ var earned=unlockedAchievements().filter(function(name){return before.indexOf(name)<0});
+ if(earned.length&&mode==="play")showToast(earned.length===1?"Succès : "+earned[0]+" !":"+"+earned.length+" succès !");
+}
+function notePassage(){
+ changeAchievements(function(){
+   achievementStats.distance=Math.max(achievementStats.distance,score);
+   achievementStats.difficulty[selectedDifficulty]=Math.max(achievementStats.difficulty[selectedDifficulty],score);
+ });
+}
+function achievementsMenu(){
+ mode="achievements";syncFlightControls();
+ var board=achievementRows.map(function(row){
+   var tiles=row.goals.map(function(goal,i){
+     var n=achievementValue(row,i),earned=n>=goal;
+     return '<div class="achievement-tile'+(earned?" earned":"")+'" aria-label="'+row.names[i]+', '+Math.min(n,goal)+' sur '+goal+'">'+
+       '<span class="mark" aria-hidden="true">'+(earned?row.mark:"◇")+'</span><strong>'+row.names[i]+'</strong><small>'+Math.min(n,goal)+' / '+goal+'</small></div>';
+   }).join("");
+   return '<section><div class="achievement-row-title">'+row.label+'</div><div class="achievement-row">'+tiles+'</div></section>';
+ }).join("");
+ show('<h1>Succès</h1><p class="muted">'+unlockedAchievements().length+' / 16 succès · '+achievementStats.total+' objets au total</p>'+
+   '<div class="achievement-board">'+board+'</div><button class="alt" id="achievement-back">Retour à l’accueil</button>');
+ hook("achievement-back",menu);
+}
+function updateCollectCount(){
+ collectCount.textContent="✦ "+runCollected;
+ collectCount.setAttribute("aria-label",runCollected+" objets ramassés");
+ collectCount.hidden=mode==="menu"||mode==="achievements";
+}
+// A separate random stream avoids changing the original obstacle sequence.
+function collectibleRandom(){
+ collectibleSeed=(Math.imul(collectibleSeed,1664525)+1013904223)>>>0;
+ return collectibleSeed/4294967296;
+}
+function collectibleKind(){
+ if(skin==="sirius")return 1;
+ if(skin==="orion")return 2+(orionItemIndex++%2);
+ return 0;
+}
+function planCollectible(a,b,random){
+ // Interpolate the top and bottom of the two openings at the chosen x.
+ // Stay near the middle of the interval, clear of both illustrated cliffs.
+ var u=mix(.43,.57,random()),gapTop=mix(a.top,b.top,u),gapBottom=mix(a.bottom,b.bottom,u);
+ var gap=gapBottom-gapTop,margin=gap*.20;
+ var low=Math.max(15+bird.r+5,gapTop-margin+bird.r);
+ var high=Math.min(H-66-bird.r-5,gapBottom+margin-bird.r);
+ if(high<low)low=high=clamp((gapTop+gapBottom)/2,40,Math.max(40,H-95));
+ // Triangular sampling favors the central flight corridor without removing
+ // the occasional more daring pickup near its edges.
+ var v=(random()+random())/2;
+ return {x:mix(a.x+32,b.x+32,u),y:mix(low,high,v),kind:collectibleKind(),phase:random()*Math.PI*2};
+}
+function resetCollectibles(){
+ collectibles=[];pickupEffects=[];runCollected=0;pickupStreak=0;
+ orionItemIndex=collectibleRandom()<.5?0:1;
+ updateCollectCount();
+}
+function stepCollectibles(dt){
+ for(var i=0;i<pickupEffects.length;i++){
+   pickupEffects[i].life-=dt;pickupEffects[i].x-=cfg.speed*dt*.2;
+ }
+ pickupEffects=pickupEffects.filter(function(p){return p.life>0});
+ for(var j=0;j<collectibles.length;j++){
+   var item=collectibles[j];item.x-=cfg.speed*dt;
+   if(item.done)continue;
+   var dy=item.y+Math.sin(t*3+item.phase)*2-bird.y;
+   if(Math.hypot(item.x-bird.x,dy)<=bird.r+13){
+     item.done=true;runCollected++;pickupStreak++;
+     pickupEffects.push({x:item.x,y:item.y,life:.58});
+     updateCollectCount();
+     changeAchievements(function(){
+       achievementStats.total++;
+       achievementStats.streak=Math.max(achievementStats.streak,pickupStreak);
+     });
+   }else if(item.x<bird.x-bird.r-17){
+     item.done=true;pickupStreak=0;
+   }
+ }
+ collectibles=collectibles.filter(function(item){return !item.done&&item.x>-45});
+}
+function drawCollectibles(){
+ if(mode!=="play"&&mode!=="pause"&&mode!=="over")return;
+ g.save();
+ for(var i=0;i<collectibles.length;i++){
+   var item=collectibles[i],y=item.y+Math.sin(t*3+item.phase)*2,size=[48,43,37,38][item.kind];
+   if(item.x<-40||item.x>W+40)continue;
+   var glow=g.createRadialGradient(item.x,y,6,item.x,y,size*.66);
+   glow.addColorStop(0,"rgba(255,238,175,.28)");glow.addColorStop(1,"rgba(255,238,175,0)");
+   g.fillStyle=glow;g.beginPath();g.arc(item.x,y,size*.66,0,Math.PI*2);g.fill();
+   if(collectibleArt)g.drawImage(collectibleArt,item.kind*128,0,128,128,item.x-size/2,y-size/2,size,size);
+   else{g.font="25px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(["🐟","✦","🧀","🔴"][item.kind],item.x,y)}
+ }
+ for(var j=0;j<pickupEffects.length;j++){
+   var p=pickupEffects[j],u=1-p.life/.58;
+   g.globalAlpha=1-u;g.strokeStyle="#ffe3a1";g.fillStyle="#fff3c8";g.lineWidth=1.8;
+   for(var k=0;k<6;k++){
+     var a=k*Math.PI/3,r=6+u*25,x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
+     g.beginPath();g.moveTo(x-3,y);g.lineTo(x+3,y);g.moveTo(x,y-3);g.lineTo(x,y+3);g.stroke();
+   }
+   g.font="bold 15px Georgia,serif";g.textAlign="center";g.fillText("+1",p.x,p.y-13-u*20);
+ }
+ g.restore();
+}
+
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
 function show(html){panel.innerHTML=html;overlay.classList.remove("hidden");overlay.classList.remove("rewarding")}
 function dismiss(){overlay.classList.add("hidden")}
 function hook(id,fn){document.getElementById(id).addEventListener("click",fn)}
 function syncFlightControls(){
+ updateCollectCount();
  pauseBtn.hidden=!(mode==="play"||mode==="pause");
  pauseBtn.textContent=mode==="pause"?"▶":"Ⅱ";
  pauseBtn.setAttribute("aria-label",mode==="pause"?"Reprendre":"Mettre en pause");
@@ -358,7 +520,8 @@ function menu(){
  var instruction=availableSkins.length===1?"Touche l’écran pour battre des ailes.":"Choisis ton compagnon avant le décollage.";
  var html='<h1>Premier vol</h1><p>'+instruction+'</p>'+
  '<div class="skin-choices" style="--skin-count:'+availableSkins.length+'">'+availableSkins.map(skinButton).join("")+'</div>'+
- difficultySelector()+'<p class="muted">V9.4 · '+objective+'</p><button id="play">Décoller !</button>'+
+ difficultySelector()+'<p class="muted">V10.0 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<button class="achievement-link" id="achievements">Succès · '+unlockedAchievements().length+' / 16</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser la progression (test)</button></p>';
  show(html);paintSkinIcons();
  availableSkins.forEach(function(name){
@@ -371,14 +534,17 @@ function menu(){
   });
  });
  hook("play",start);
+ hook("achievements",achievementsMenu);
  hook("v8-reset",function(){
    if(!window.confirm("Recommencer depuis le début ?"))return;
    siriusUnlocked=false;orionUnlocked=false;skin="dragon";
+   achievementStats={distance:0,total:0,streak:0,difficulty:{easy:0,medium:0,hard:0,"very-hard":0}};
+   save(achievementKey,JSON.stringify(achievementStats));resetCollectibles();
    save("premier_vol_sirius_v8",0);save("premier_vol_orion_v8",0);save("premier_vol_skin_v8",skin);menu();
  });
 }
 
-function start(){cfg.goal=nextGoal();score=0;rocks=[];rockOrdinal=0;previousGapCenter=null;visualTapElapsed=VISUAL_TAP_TIME;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent=scoreLabel();dismiss();syncFlightControls()}
+function start(){cfg.goal=nextGoal();score=0;rocks=[];rockOrdinal=0;previousGapCenter=null;visualTapElapsed=VISUAL_TAP_TIME;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";resetCollectibles();invincible=.7;scoreText.textContent=scoreLabel();dismiss();syncFlightControls()}
 function flap(){
  if(mode!=="play")return;
  beginVisualTap(bird.dy,cfg.impulse);
@@ -391,7 +557,7 @@ function flap(){
    wingStartAngle=wingAngle;wingPhase=0;wingActive=true;queuedBeat=false;
  }
 }
-function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;syncFlightControls();show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><button class="restart-action" id="again">↻ Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
+function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;syncFlightControls();show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><p class="muted">✦ '+runCollected+' '+(runCollected===1?'objet ramassé':'objets ramassés')+'</p><button class="restart-action" id="again">↻ Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 
 function landForGift(){
  mode="arrival";syncFlightControls();arrivalTime=0;
@@ -461,7 +627,10 @@ function planObstacle(index,previous,width,height,longArt,random){
 function newRock(){
  var p=planObstacle(rockOrdinal++,previousGapCenter,W,H,!!cliffLong,Math.random);
  previousGapCenter=p.center;
- rocks.push({x:W+55,top:p.center-p.gap/2,bottom:p.center+p.gap/2,passed:false,kind:p.kind,flag:Math.random()<.35});
+ var previous=rocks[rocks.length-1];
+ var next={x:W+55,top:p.center-p.gap/2,bottom:p.center+p.gap/2,passed:false,kind:p.kind,flag:Math.random()<.35};
+ if(previous)collectibles.push(planCollectible(previous,next,collectibleRandom));
+ rocks.push(next);
 }
 // The body's visual velocity stays continuous at each tap.
 // Physics and collisions still use bird.y unchanged.
@@ -505,9 +674,9 @@ bird.y+=bird.dy*dt+.5*cfg.gravity*dt*dt;bird.dy+=cfg.gravity*dt;
 // Slightly shorter travel time between openings, without increasing speed.
 if(!rocks.length||rocks[rocks.length-1].x<W+55-cfg.spacing)newRock();
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
-if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;scoreText.textContent=scoreLabel();if(cfg.goal&&score===cfg.goal-1)showToast("Encore un passage !");if(cfg.goal&&score>=cfg.goal){landForGift();return}}
+if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;notePassage();scoreText.textContent=scoreLabel();if(cfg.goal&&score===cfg.goal-1)showToast("Encore un passage !");if(cfg.goal&&score>=cfg.goal){landForGift();return}}
 if(invincible<=0&&bird.x+bird.r>p.x&&bird.x-bird.r<p.x+64&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom)){gameover();return}}
-rocks=rocks.filter(function(p){return p.x>-90});if(bird.y>H-66||bird.y<15)gameover()}
+stepCollectibles(dt);rocks=rocks.filter(function(p){return p.x>-90});if(bird.y>H-66||bird.y<15)gameover()}
 function rect(x,y,w,h,color,r){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r||0);g.fill()}
 
 function paintWing(side,spread,color,lines){
@@ -1285,6 +1454,7 @@ function drawIllustrated(){
  // Painted cliffs retain their natural aspect ratio, with only their
  // outer edges trimmed to sit more elegantly against the scenery.
  for(var i=0;i<rocks.length;i++)drawIllustratedRock(rocks[i]);
+ drawCollectibles();
  if(mode==="play")drawFlapParticles();
  if(mode==="arrival"||mode==="discovery"){
    drawLanding();
@@ -1314,6 +1484,7 @@ function draw(){
   rect(p.x-8,p.top-19,80,24,"#80988c",10);rect(p.x-8,p.bottom,80,24,"#80988c",10);
   g.fillStyle="#ffffff12";g.fillRect(p.x+11,0,8,Math.max(0,p.top-2));g.fillRect(p.x+11,p.bottom+24,8,Math.max(0,H-p.bottom-24));
  }
+ drawCollectibles();
  if(mode==="play")drawFlapParticles();
  if(mode==="arrival"||mode==="discovery")drawLanding();
  else if(mode==="menu"){if(skin==="dragon")dragon(W*.5,H*.43,"dragon");else drawCatAt(W*.5,H*.43,skin)}else drawSelectedDragon(bird.x,bird.y);

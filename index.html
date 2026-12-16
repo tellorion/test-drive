@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V10.0 (test)</title>
+<title>Premier vol — V10.1 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -388,7 +388,10 @@ function stepCollectibles(dt){
    var item=collectibles[j];item.x-=cfg.speed*dt;
    if(item.done)continue;
    var dy=item.y+Math.sin(t*3+item.phase)*2-bird.y;
-   if(Math.hypot(item.x-bird.x,dy)<=bird.r+13){
+   // Collectibles are deliberately more generous than obstacle collisions:
+   // the wider ellipse matches the flying character's head-to-tail silhouette.
+   var reachX=bird.r+37,reachY=bird.r+26;
+   if(Math.hypot((item.x-bird.x)/reachX,dy/reachY)<=1){
      item.done=true;runCollected++;pickupStreak++;
      pickupEffects.push({x:item.x,y:item.y,life:.58});
      updateCollectCount();
@@ -396,7 +399,7 @@ function stepCollectibles(dt){
        achievementStats.total++;
        achievementStats.streak=Math.max(achievementStats.streak,pickupStreak);
      });
-   }else if(item.x<bird.x-bird.r-17){
+   }else if(item.x<bird.x-reachX-4){
      item.done=true;pickupStreak=0;
    }
  }
@@ -520,7 +523,7 @@ function menu(){
  var instruction=availableSkins.length===1?"Touche l’écran pour battre des ailes.":"Choisis ton compagnon avant le décollage.";
  var html='<h1>Premier vol</h1><p>'+instruction+'</p>'+
  '<div class="skin-choices" style="--skin-count:'+availableSkins.length+'">'+availableSkins.map(skinButton).join("")+'</div>'+
- difficultySelector()+'<p class="muted">V10.0 · '+objective+'</p><button id="play">Décoller !</button>'+
+ difficultySelector()+'<p class="muted">V10.1 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<button class="achievement-link" id="achievements">Succès · '+unlockedAchievements().length+' / 16</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser la progression (test)</button></p>';
  show(html);paintSkinIcons();
@@ -624,11 +627,11 @@ function planObstacle(index,previous,width,height,longArt,random){
  }
  return {center:center,gap:gap,kind:kind};
 }
-function newRock(){
+function newRock(x){
  var p=planObstacle(rockOrdinal++,previousGapCenter,W,H,!!cliffLong,Math.random);
  previousGapCenter=p.center;
  var previous=rocks[rocks.length-1];
- var next={x:W+55,top:p.center-p.gap/2,bottom:p.center+p.gap/2,passed:false,kind:p.kind,flag:Math.random()<.35};
+ var next={x:x===undefined?W+55:x,top:p.center-p.gap/2,bottom:p.center+p.gap/2,passed:false,kind:p.kind,flag:Math.random()<.35};
  if(previous)collectibles.push(planCollectible(previous,next,collectibleRandom));
  rocks.push(next);
 }
@@ -671,8 +674,10 @@ if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.9)completeDiscovery();ret
 if(mode!=="play")return;invincible=Math.max(0,invincible-dt);
 // Exact constant-acceleration step: the same flight arc at 30/60/120 fps.
 bird.y+=bird.dy*dt+.5*cfg.gravity*dt*dt;bird.dy+=cfg.gravity*dt;
-// Slightly shorter travel time between openings, without increasing speed.
-if(!rocks.length||rocks[rocks.length-1].x<W+55-cfg.spacing)newRock();
+// Keep the first cliff at its original position. Generate the next interval
+// a full obstacle ahead of the screen so its pickup never appears mid-air.
+if(!rocks.length)newRock(W+55);
+if(rocks[rocks.length-1].x<=W+55)newRock(W+55+cfg.spacing);
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
 if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;notePassage();scoreText.textContent=scoreLabel();if(cfg.goal&&score===cfg.goal-1)showToast("Encore un passage !");if(cfg.goal&&score>=cfg.goal){landForGift();return}}
 if(invincible<=0&&bird.x+bird.r>p.x&&bird.x-bird.r<p.x+64&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom)){gameover();return}}

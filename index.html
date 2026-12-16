@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="12.1">
+<meta name="game-version" content="12.2">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -622,6 +622,7 @@ function paintWorldIcons(){
    cx.fillStyle="#17394b";cx.fillRect(0,0,148,148);
    if(caveBackground){
      var side=Math.min(caveBackground.width,caveBackground.height)*.95;
+     cx.translate(148,0);cx.scale(-1,1);
      cx.drawImage(caveBackground,(caveBackground.width-side)/2,(caveBackground.height-side)*.26,side,side,0,0,148,148);
    }
    cx.restore();
@@ -1648,7 +1649,12 @@ function drawIllustrated(){
    var drift=Math.sin(t*.15)*Math.min(4,(sw-cropW)/4);
    var sx=Math.max(0,Math.min(sw-cropW,(sw-cropW)/2+drift));
    var sy=(sh-cropH)/2;
-   g.drawImage(backdrop,sx,sy,cropW,cropH,0,0,W,H);
+   if(backdrop===caveBackground){
+     // Keep the quieter side of the cave behind the flying companion.
+     g.save();g.translate(W,0);g.scale(-1,1);
+     g.drawImage(backdrop,sx,sy,cropW,cropH,0,0,W,H);
+     g.restore();
+   }else g.drawImage(backdrop,sx,sy,cropW,cropH,0,0,W,H);
  }else{
    var cropW=Math.min(193,344*W/H),cropH=Math.min(344,193*H/W);
    var drift=Math.sin(t*.15)*Math.min(1.8,(193-cropW)/4);

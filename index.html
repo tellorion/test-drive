@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V10.3 (test)</title>
+<title>Premier vol — V10.4 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -201,6 +201,7 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
       var img=new Image();
       img.onload=function(){
         dragonRigHiRes=img;
+        paintSkinIcons();
         try{catWingClean=cleanCatWingPixels(img)}
         catch(e){catWingClean=null;console.warn("Cat wing edge cleanup skipped",e)}
       };
@@ -492,15 +493,28 @@ function drawFlapParticles(){
 
 function nextGoal(){return !siriusUnlocked?5:!orionUnlocked?10:0}
 function isAvailable(name){return name==="dragon"||name==="sirius"&&siriusUnlocked||name==="orion"&&orionUnlocked}
-function labelOf(name){return {dragon:"Dragon",sirius:"Sirius",orion:"Orion"}[name]||"Dragon"}
+function labelOf(name){return {dragon:"Krokmou",sirius:"Sirius",orion:"Orion"}[name]||"Krokmou"}
 function scoreLabel(){return "⚑ "+score+(cfg.goal?" / "+cfg.goal:" · libre")}
 function iconCanvas(name,extra){return '<canvas class="'+(extra||'')+'" width="148" height="148" data-skin-icon="'+name+'" role="img" aria-label="'+labelOf(name)+'"></canvas>'}
+// Use the actual in-flight rig for Krokmou's portrait. Keep the photographic
+// medallions of Sirius and Orion unchanged.
+function paintDragonPortrait(cx){
+ cx.save();cx.beginPath();cx.arc(74,74,74,0,Math.PI*2);cx.clip();
+ var bg=cx.createLinearGradient(15,0,135,148);
+ bg.addColorStop(0,"#d7c5a4");bg.addColorStop(.52,"#84969c");bg.addColorStop(1,"#475f70");
+ cx.fillStyle=bg;cx.fillRect(0,0,148,148);
+ cx.imageSmoothingEnabled=true;cx.imageSmoothingQuality="high";
+ cx.drawImage(dragonRigHiRes,172,62,104,104,0,0,148,148);
+ cx.beginPath();cx.arc(74,74,72.5,0,Math.PI*2);cx.strokeStyle="#c9b58d";cx.lineWidth=3;cx.stroke();cx.restore();
+}
 function paintSkinIcons(){
  var all=document.querySelectorAll("[data-skin-icon]");
  for(var i=0;i<all.length;i++){
    var canvas=all[i],cx=canvas.getContext("2d"),name=canvas.getAttribute("data-skin-icon");
    cx.clearRect(0,0,148,148);
-   if(catAtlas){
+   if(name==="dragon"&&dragonRigHiRes){
+     paintDragonPortrait(cx);
+   }else if(catAtlas){
      var sx=name==="sirius"?180:name==="orion"?348:12;
      cx.drawImage(catAtlas,sx,858,148,148,0,0,148,148);
    }else{
@@ -531,7 +545,7 @@ function menu(){
  var instruction=availableSkins.length===1?"Touche l’écran pour battre des ailes.":"Choisis ton compagnon avant le décollage.";
  var html='<h1>Premier vol</h1><p>'+instruction+'</p>'+
  '<div class="skin-choices" style="--skin-count:'+availableSkins.length+'">'+availableSkins.map(skinButton).join("")+'</div>'+
- difficultySelector()+'<p class="muted">V10.3 · '+objective+'</p><button id="play">Décoller !</button>'+
+ difficultySelector()+'<p class="muted">V10.4 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<button class="achievement-link" id="achievements">Succès · '+unlockedAchievements().length+' / 16</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser la progression (test)</button></p>';
  show(html);paintSkinIcons();

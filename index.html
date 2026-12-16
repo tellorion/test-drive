@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.5 (test)</title>
+<title>Premier vol — V8.6 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -133,6 +133,20 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
      img.src="data:image/webp;base64,"+encoded.trim();
    })
    .catch(function(err){console.warn("V8.5 cat sprites unavailable",err)});
+ // V8.6: polished high-resolution bodies for both cats (original fur silhouettes,
+ // no baked-in wing). The shared animated wings remain on their own layer.
+ fetch("assets/v8.6-cat-bodies-avif.b64?v=8.6")
+   .then(function(r){if(!r.ok)throw Error("V8.6 cats HTTP "+r.status);return r.text()})
+   .then(function(encoded){
+      var image=new Image();
+      image.onload=function(){
+        if(image.width!==1440||image.height!==408){console.warn("Unexpected V8.6 cat atlas");return}
+        catBodies86=image;
+      };
+      image.onerror=function(){console.warn("V8.6 cat atlas unavailable; using V8.5")};
+      image.src="data:image/avif;base64,"+encoded.trim();
+   })
+   .catch(function(err){console.warn("V8.6 cats unavailable",err)});
  // A sharper four-pose black dragon from the original transparent artwork.
  // Its four complete poses move both wings together, with no immobile
  // wing baked into a separately animated layer.
@@ -221,7 +235,7 @@ fetch("assets/v8-cat-atlas.b64?v=8")
 
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
-var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,catWingClean=null,catBodies85=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
+var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,catBodies86=null,catWingClean=null,catBodies85=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,farWingLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
 var bird={x:110,y:330,dy:0,r:19};
 function size(){var d=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality="high";bird.x=Math.min(W*.29,130)}
 window.addEventListener("resize",size);size();
@@ -308,7 +322,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.5 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.6 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -844,7 +858,7 @@ function repairCatBackPixels(canvas){
 function drawCatAt(x,y,name){
  // Reuse the exact V7.4 base-dragon wing art and the existing wingAngle
  // animation curve. Nothing in the base-dragon renderer is modified.
- if((catBodies85||catRig81)&&dragonRigHiRes){
+ if((catBodies86||catBodies85||catRig81)&&dragonRigHiRes){
   var art=catRigClean||catRig81;
   var row=name==="sirius"?0:1;
   var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.86:1),h=w*136/240;
@@ -852,14 +866,21 @@ function drawCatAt(x,y,name){
   var pixelRatio=Math.min(window.devicePixelRatio||1,2);
   px=Math.round(px*pixelRatio)/pixelRatio;
   py=Math.round(py*pixelRatio)/pixelRatio;
-  var near=name==="sirius"?[149.42,77.93]:[126.91,73.97];
-  var far=name==="sirius"?[175.14,75.69]:[155.65,71.30];
+  // New assets have a continuous upper-back silhouette, so hinges follow the fur
+  // rather than the old V8.1 wing-cutout coordinates. Preserve wing motion.
+  var highRes=!!catBodies86;
+  var near=highRes?(name==="sirius"?[143,70.5]:[146.5,70]):
+                    (name==="sirius"?[149.42,77.93]:[126.91,73.97]);
+  var far=highRes?(name==="sirius"?[165,65]:[163,68]):
+                   (name==="sirius"?[175.14,75.69]:[155.65,71.30]);
   var baseWing=dragonRigHiRes;
   var wingArt=catWingClean||baseWing;
   var wingWidth=w*.90,wingHeight=wingWidth*180/280;
   function catBody(){
-   if(catBodies85){
-     // Higher-resolution 720×408 artwork, original transparent edges.
+   if(catBodies86){
+     // New 720x408 painted body: back and rear legs do not flicker during taps.
+     g.drawImage(catBodies86,row*720,0,720,408,px,py,w,h);
+   }else if(catBodies85){
      g.drawImage(catBodies85,row*720,0,720,408,px,py,w,h);
    }else{
      g.drawImage(art,0,row*136,240,136,px,py,w,h);

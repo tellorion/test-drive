@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.9 (test)</title>
+<title>Premier vol — V8.10 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -141,7 +141,8 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
       var image=new Image();
       image.onload=function(){
         if(image.width!==1440||image.height!==408){console.warn("Unexpected V8.6 cat atlas");return}
-        catBodies86=image;
+        try{catBodies86=prepareCatEyes(image)}
+        catch(err){catBodies86=image;console.warn("Cat eye refinement unavailable",err)}
       };
       image.onerror=function(){console.warn("V8.6 cat atlas unavailable; using V8.5")};
       image.src="data:image/avif;base64,"+encoded.trim();
@@ -322,7 +323,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.9 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.10 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -853,6 +854,40 @@ function repairCatBackPixels(canvas){
   }
  }
  ctx.putImageData(img,0,0);
+ return cv;
+}
+// V8.10: enlarge just the existing painted eyes in the high-resolution bodies.
+// A smooth local magnification preserves their color, pupils and highlights.
+// Everything outside the two small eye regions, including alpha, is untouched.
+function prepareCatEyes(image){
+ var cv=document.createElement("canvas");cv.width=image.width;cv.height=image.height;
+ var ctx=cv.getContext("2d");ctx.drawImage(image,0,0);
+ var pixels=ctx.getImageData(0,0,cv.width,cv.height),d=pixels.data;
+ var src=new Uint8ClampedArray(d),width=cv.width;
+ var eyes=[
+  {x:592.8,y:189.2,rx:21,ry:19,sx:1.42,sy:1.56}, // Sirius
+  {x:1321,y:212.7,rx:19,ry:17,sx:1.46,sy:1.60} // Orion
+ ];
+ eyes.forEach(function(e){
+  for(var y=Math.floor(e.y-e.ry);y<=Math.ceil(e.y+e.ry);y++){
+   for(var x=Math.floor(e.x-e.rx);x<=Math.ceil(e.x+e.rx);x++){
+    var dx=x-e.x,dy=y-e.y,r=Math.hypot(dx/e.rx,dy/e.ry);
+    if(r>=1)continue;
+    var i=(y*width+x)*4;
+    if(src[i+3]<250)continue; // Never reshape the outline of the head.
+    var t=Math.max(0,(r-.50)/.50),blend=1-t*t*(3-2*t);
+    var u=e.x+dx*(1-blend*(1-1/e.sx)),v=e.y+dy*(1-blend*(1-1/e.sy));
+    var ix=Math.floor(u),iy=Math.floor(v),fx=u-ix,fy=v-iy;
+    var a=(iy*width+ix)*4,b=a+4,c=a+width*4,f=c+4;
+    if(Math.min(src[a+3],src[b+3],src[c+3],src[f+3])<250)continue;
+    for(var ch=0;ch<3;ch++){
+     d[i+ch]=(src[a+ch]*(1-fx)+src[b+ch]*fx)*(1-fy)+
+             (src[c+ch]*(1-fx)+src[f+ch]*fx)*fy;
+    }
+   }
+  }
+ });
+ ctx.putImageData(pixels,0,0);
  return cv;
 }
 function drawCatAt(x,y,name){

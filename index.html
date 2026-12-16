@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.7 (test)</title>
+<title>Premier vol — V8.8 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -322,7 +322,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.7 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.8 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -861,15 +861,16 @@ function drawCatAt(x,y,name){
  if((catBodies86||catBodies85||catRig81)&&dragonRigHiRes){
   var art=catRigClean||catRig81;
   var row=name==="sirius"?0:1;
-  var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.94:1),h=w*136/240;
+  var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.975:1),h=w*136/240;
   var px=x-w*.50,py=y+visualTapOffset-h*.51;
   var pixelRatio=Math.min(window.devicePixelRatio||1,2);
   px=Math.round(px*pixelRatio)/pixelRatio;
   py=Math.round(py*pixelRatio)/pixelRatio;
-  // New assets have a continuous upper-back silhouette, so hinges follow the fur
-  // rather than the old V8.1 wing-cutout coordinates. Preserve wing motion.
-  var highRes=!!catBodies86;
-  var near=highRes?(name==="sirius"?[143,70.5]:[144.5,74]):
+  // Match the hinge to the painted fur. Orion needs the wing root slightly
+  // forward and lower so it overlaps the back throughout the flap.
+  // The base dragon and Sirius retain their original wing setup.
+  var highRes=!!(catBodies86||catBodies85);
+  var near=highRes?(name==="sirius"?[143,70.5]:[154,82]):
                     (name==="sirius"?[149.42,77.93]:[126.91,73.97]);
   var baseWing=dragonRigHiRes;
   var wingArt=catWingClean||baseWing;
@@ -908,7 +909,7 @@ function drawCatAt(x,y,name){
   g.save();
   g.beginPath();
   g.ellipse(px+w*(near[0]+3)/240,py+h*(near[1]+4)/136,
-     w*(name==="orion"?.069:.059),h*(name==="orion"?.14:.12),-.18,0,Math.PI*2);
+     w*(name==="orion"?.080:.059),h*(name==="orion"?.16:.12),-.18,0,Math.PI*2);
   g.clip();
   catBody();
   g.restore();
@@ -926,7 +927,7 @@ function drawCatAt(x,y,name){
  if(catRig81){
   var art=catRigClean||catRig81;
   var row=name==="sirius"?0:1;
-  var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.94:1),h=w*136/240;
+  var w=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.975:1),h=w*136/240;
   var px=x-w*.50,py=y+visualTapOffset-h*.51;
   var ratio=Math.min(window.devicePixelRatio||1,2);
   px=Math.round(px*ratio)/ratio;py=Math.round(py*ratio)/ratio;
@@ -955,7 +956,7 @@ function drawCatAt(x,y,name){
  }
  if(!catAtlas){dragon(x,y,name==="sirius"?"dragon":"chat");return}
  var row=name==="sirius"?0:1;
- var fullW=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.94:1);
+ var fullW=Math.min(183,Math.max(155,W*.445))*(name==="orion"?.975:1);
  var px=x-fullW*.49,py=y+visualTapOffset-fullW*.58;
  var pr=Math.min(window.devicePixelRatio||1,2);
  px=Math.round(px*pr)/pr;py=Math.round(py*pr)/pr;

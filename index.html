@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.14 (test)</title>
+<title>Premier vol — V9.0 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -88,8 +88,12 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 <script>
 (function(){
 "use strict";
-// Démonstration : 8 passages pour atteindre le cadeau. Ajuster le nombre pour la version finale.
-var cfg={goal:5,speed:155,gravity:860,impulse:-295,gap:200,spacing:230}; // V5: unchanged flight physics; updated visual obstacles.
+// V9: stronger flaps and a gradual difficulty curve. Keep the existing
+// horizontal cadence and discovery targets during the balancing tests.
+var cfg={goal:5,speed:155,gravity:1080,impulse:-385,spacing:285,
+         gapStart:190,gapEnd:164,shiftMinStart:26,shiftMinEnd:82,
+         shiftMaxStart:84,shiftMaxEnd:170,rampLength:28};
+var rockOrdinal=0,previousGapCenter=null;
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record"),toast=document.getElementById("toast");
 var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementById("skinQuick"),skinLabel=document.getElementById("skinLabel"),skinGlyph=document.getElementById("skinGlyph");
@@ -323,7 +327,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.14 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V9.0 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -337,7 +341,7 @@ function menu(){
  });
 }
 
-function start(){cfg.goal=nextGoal();score=0;rocks=[];visualTapElapsed=.095;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent=scoreLabel();dismiss();syncFlightControls()}
+function start(){cfg.goal=nextGoal();score=0;rocks=[];rockOrdinal=0;previousGapCenter=null;visualTapElapsed=VISUAL_TAP_TIME;visualTapOffset=visualTapDerivative=visualTapStartOffset=visualTapStartDerivative=0;tapParticles=[];toastUntil=0;toast.classList.remove("visible");arrivalTime=0;bird.y=H*.43;bird.dy=0;wingKick=0;wingPhase=1;wingActive=false;queuedBeat=false;wingAngle=-0.35;mode="play";invincible=.7;scoreText.textContent=scoreLabel();dismiss();syncFlightControls()}
 function flap(){
  if(mode!=="play")return;
  beginVisualTap(bird.dy,cfg.impulse);
@@ -373,22 +377,49 @@ function completeDiscovery(){
  hook("equip",function(){skin=found;save("premier_vol_skin_v8",skin);menu()});
  hook("toMenu",menu);
 }
+function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+function mix(a,b,t){return a+(b-a)*t}
+function planObstacle(index,previous,width,height,longArt,random){
+ // The course ramps with obstacle number, not score, so spawning ahead of
+ // the player doesn't accidentally skip difficulty stages. It caps at 28.
+ var difficulty=clamp(index/cfg.rampLength,0,1);
+ var gap=Math.min(mix(cfg.gapStart,cfg.gapEnd,difficulty),Math.max(138,height*.34));
+ var kind=Math.floor(random()*4);
+ // Match the actual long cliff sprites instead of the obsolete short rocks.
+ var artWidth=longArt?clamp(width*.375,125,153)*(1+[0,.035,-.025,.015][kind]):clamp(width*.43,138,172);
+ var topHeight=artWidth*(longArt?1450/280:170/82),bottomHeight=artWidth*(longArt?1450/280:169/82);
+ var min=Math.max(70+gap/2,height-bottomHeight-gap/2+5);
+ var max=Math.min(height-95-gap/2,topHeight+gap/2-5);
+ if(max<min){min=70+gap/2;max=Math.max(min,height-95-gap/2)}
+ var center;
+ if(previous===null){
+  // A forgiving first approach: the dragon starts close to this altitude.
+  center=clamp(height*.43+(random()-.5)*44,min,max);
+ }else{
+  var from=clamp(previous,min,max),range=max-min;
+  // Successive openings drift further apart as the run progresses. Cap
+  // the step on short screens and only choose directions with enough room.
+  var stepMax=Math.min(mix(cfg.shiftMaxStart,cfg.shiftMaxEnd,difficulty),range*.49);
+  var stepMin=Math.min(mix(cfg.shiftMinStart,cfg.shiftMinEnd,difficulty),stepMax*.68);
+  var up=from-min,down=max-from;
+  var direction=up<stepMin?1:down<stepMin?-1:random()<.5?-1:1;
+  var room=direction<0?up:down;
+  var limit=Math.min(stepMax,room);
+  var distance=mix(Math.min(stepMin,limit),limit,random());
+  center=clamp(from+direction*distance,min,max);
+ }
+ return {center:center,gap:gap,kind:kind};
+}
 function newRock(){
- var gap=Math.min(cfg.gap,Math.max(150,H*.34));
- // Keep the full-size painted cliffs at their natural aspect ratio.
- // Position the gap so the unclipped top/bottom rocks reach the screen edges.
- var width=Math.min(172,Math.max(138,W*.43));
- var topHeight=width*170/82,bottomHeight=width*169/82;
- var min=Math.max(70+gap/2,H-bottomHeight-gap/2+5);
- var max=Math.min(H-95-gap/2,topHeight+gap/2-5);
- if(max<min){min=70+gap/2;max=Math.max(min,H-95-gap/2);}
- var center=min+Math.random()*(max-min);
- rocks.push({x:W+55,top:center-gap/2,bottom:center+gap/2,passed:false,kind:Math.floor(Math.random()*4),flag:Math.random()<0.35});
+ var p=planObstacle(rockOrdinal++,previousGapCenter,W,H,!!cliffLong,Math.random);
+ previousGapCenter=p.center;
+ rocks.push({x:W+55,top:p.center-p.gap/2,bottom:p.center+p.gap/2,passed:false,kind:p.kind,flag:Math.random()<.35});
 }
 // The body's visual velocity stays continuous at each tap.
 // Physics and collisions still use bird.y unchanged.
-// Cubic Hermite easing returns the visual offset to zero in 95ms.
-var VISUAL_TAP_TIME=.095;
+// Retain smooth velocity changes, but shorten the response delay so the
+// stronger wingbeat feels more pronounced and responsive to each tap.
+var VISUAL_TAP_TIME=.065;
 function beginVisualTap(oldVelocity,newVelocity){
  visualTapStartOffset=visualTapOffset;
  visualTapStartDerivative=visualTapDerivative+oldVelocity-newVelocity;
@@ -420,8 +451,11 @@ function moveWings(dt){
 }
 function tick(dt){t+=dt;advanceVisualTap(dt);updatePolish(dt);moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);
 if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.55)completeDiscovery();return}
-if(mode!=="play")return;invincible=Math.max(0,invincible-dt);bird.dy+=cfg.gravity*dt;bird.y+=bird.dy*dt;
-if(!rocks.length||rocks[rocks.length-1].x<W-cfg.spacing)newRock();
+if(mode!=="play")return;invincible=Math.max(0,invincible-dt);
+// Exact constant-acceleration step: the same flight arc at 30/60/120 fps.
+bird.y+=bird.dy*dt+.5*cfg.gravity*dt*dt;bird.dy+=cfg.gravity*dt;
+// V8 effectively spawned rocks 285px apart (230px + 55px spawn margin).
+if(!rocks.length||rocks[rocks.length-1].x<W+55-cfg.spacing)newRock();
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
 if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;scoreText.textContent=scoreLabel();if(cfg.goal&&score===cfg.goal-1)showToast("Encore un passage !");if(cfg.goal&&score>=cfg.goal){landForGift();return}}
 if(invincible<=0&&bird.x+bird.r>p.x&&bird.x-bird.r<p.x+64&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom)){gameover();return}}

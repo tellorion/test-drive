@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V8.10 (test)</title>
+<title>Premier vol — V8.11 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -323,7 +323,7 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V8.10 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p class="muted">V8.11 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
@@ -856,17 +856,17 @@ function repairCatBackPixels(canvas){
  ctx.putImageData(img,0,0);
  return cv;
 }
-// V8.10: enlarge just the existing painted eyes in the high-resolution bodies.
-// A smooth local magnification preserves their color, pupils and highlights.
-// Everything outside the two small eye regions, including alpha, is untouched.
+// V8.11: a more expressive, gently stylized face for each cat.
+// First enlarge the painted eyes, then scale just the head from the neck.
+// The shoulder, wing hinge, body, tail and the original art stay intact.
 function prepareCatEyes(image){
  var cv=document.createElement("canvas");cv.width=image.width;cv.height=image.height;
  var ctx=cv.getContext("2d");ctx.drawImage(image,0,0);
  var pixels=ctx.getImageData(0,0,cv.width,cv.height),d=pixels.data;
  var src=new Uint8ClampedArray(d),width=cv.width;
  var eyes=[
-  {x:592.8,y:189.2,rx:21,ry:19,sx:1.42,sy:1.56}, // Sirius
-  {x:1321,y:212.7,rx:19,ry:17,sx:1.46,sy:1.60} // Orion
+  {x:592.8,y:189.2,rx:25,ry:22,sx:1.65,sy:1.86}, // Sirius
+  {x:1321,y:212.7,rx:23,ry:21,sx:1.70,sy:1.90} // Orion
  ];
  eyes.forEach(function(e){
   for(var y=Math.floor(e.y-e.ry);y<=Math.ceil(e.y+e.ry);y++){
@@ -884,7 +884,34 @@ function prepareCatEyes(image){
      d[i+ch]=(src[a+ch]*(1-fx)+src[b+ch]*fx)*(1-fy)+
              (src[c+ch]*(1-fx)+src[f+ch]*fx)*fy;
     }
+    // Make the existing golden-green iris and catchlight a little clearer.
+    var lift=blend*Math.max(0,Math.min(1,(Math.min(d[i],d[i+1])-65)/75))*
+             Math.max(0,Math.min(1,(Math.min(d[i],d[i+1])-d[i+2]-8)/30));
+    d[i]+=24*lift;d[i+1]+=27*lift;d[i+2]+=10*lift;
    }
+  }
+ });
+ // A soft mask confines the larger head to the neck and face. The left
+ // boundary is past the wing root, so neither hinge nor shoulder is moved.
+ src=new Uint8ClampedArray(d);
+ function smooth(a,b,x){var v=Math.max(0,Math.min(1,(x-a)/(b-a)));return v*v*(3-2*v)}
+ var heads=[
+  {x:546,y:206,left:505,innerLeft:538,right:682,innerRight:652,top:100,innerTop:125,bottom:265,innerBottom:236,sx:1.15,sy:1.17},
+  {x:1270,y:224,left:1247,innerLeft:1265,right:1431,innerRight:1395,top:108,innerTop:140,bottom:279,innerBottom:247,sx:1.15,sy:1.17}
+ ];
+ heads.forEach(function(h){
+  for(var y=h.top;y<h.bottom;y++)for(var x=h.left;x<h.right;x++){
+   var amount=smooth(h.left,h.innerLeft,x)*(1-smooth(h.innerRight,h.right,x))*
+              smooth(h.top,h.innerTop,y)*(1-smooth(h.innerBottom,h.bottom,y));
+   if(!amount)continue;
+   var u=x-(x-h.x)*amount*(1-1/h.sx),v=y-(y-h.y)*amount*(1-1/h.sy);
+   var ix=Math.floor(u),iy=Math.floor(v),fx=u-ix,fy=v-iy;
+   var a=(iy*width+ix)*4,b=a+4,c=a+width*4,f=c+4,i=(y*width+x)*4;
+   // Interpolate premultiplied colors to keep a clean, transparent silhouette.
+   var wa=(1-fx)*(1-fy)*src[a+3],wb=fx*(1-fy)*src[b+3],
+       wc=(1-fx)*fy*src[c+3],wf=fx*fy*src[f+3],alpha=wa+wb+wc+wf;
+   d[i+3]=alpha;
+   for(var ch=0;ch<3;ch++)d[i+ch]=alpha?(src[a+ch]*wa+src[b+ch]*wb+src[c+ch]*wc+src[f+ch]*wf)/alpha:0;
   }
  });
  ctx.putImageData(pixels,0,0);

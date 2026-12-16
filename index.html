@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V9.2 (test)</title>
+<title>Premier vol — V9.3 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -70,6 +70,12 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 .skin-choice:disabled{opacity:.52;filter:grayscale(.7)}
 .skin-choice canvas{display:block;position:static;inset:auto;width:clamp(62px,20vw,88px);height:clamp(62px,20vw,88px);border-radius:50%;border:0;box-shadow:0 2px 9px #3d3f4d20;flex:none}
 .skin-choice strong{font-size:14px;line-height:1.1}.skin-choice small{font-size:11px;color:#816d55}
+.difficulty-picker{margin:12px 0 13px}
+.difficulty-label{display:block;margin-bottom:6px;color:#806b4a;font:700 13px Georgia,serif}
+.difficulty-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px;border:1px solid #d8c4a0;border-radius:14px;background:#f0e6d4}
+.panel .difficulty-choice{display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;margin:0;padding:5px 3px;border:1px solid transparent;border-radius:10px;background:transparent;color:#485252;font:700 clamp(11px,3.3vw,13px) Georgia,serif;line-height:1.1;white-space:normal;touch-action:manipulation}
+.panel .difficulty-choice[aria-pressed="true"]{color:#f6e9d1;border-color:#c4a77a;background:linear-gradient(145deg,#454953,#263344);box-shadow:0 2px 5px #22293629;text-shadow:0 1px 2px #18202c}
+.difficulty-choice:focus-visible{outline:2px solid #9e804b;outline-offset:1px}
 .reward-medal{width:114px;height:114px;position:static;inset:auto;margin:12px auto 15px;display:block;border-radius:50%;border:0;box-shadow:0 3px 14px #161a2230}.discovery-card h1{margin:6px 0 10px;font-size:clamp(24px,6vw,30px);line-height:1.2}.discovery-card p{margin:9px auto}.discovery-card{display:flex;flex-direction:column;align-items:center}.discovery-card .reward-symbol{margin:0 0 9px}
 #v8-reset{font-size:11px;min-height:30px;padding:6px 10px;margin-top:5px;color:#677078;background:#eee4d5}
 @media(max-width:370px){.skin-choice canvas{width:57px;height:57px}.panel .skin-choice{min-height:0}}
@@ -88,11 +94,18 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 <script>
 (function(){
 "use strict";
-// V9.2: approachable normal difficulty between V9.0 and V9.1; retain
-// the approved flight arc and reserve the sharper transitions for later.
-var cfg={goal:5,speed:155,gravity:1080,impulse:-385,spacing:278,
-         gapStart:182,gapEnd:155,shiftMinStart:33,shiftMinEnd:94,
-         shiftMaxStart:96,shiftMaxEnd:178,rampLength:26};
+// V9.3: four course presets, all sharing the exact approved flight physics.
+// Moyen = V9.0, Difficile = V9.2, Très difficile = V9.1.
+var difficultyPresets={
+ easy:{label:"Facile",spacing:292,gapStart:204,gapEnd:184,shiftMinStart:18,shiftMinEnd:56,shiftMaxStart:66,shiftMaxEnd:130,rampLength:32,gapHeightFraction:.38,shiftRangeCap:.47,shiftMinRatio:.68,challengeStart:null,challengeChanceStart:0,challengeChanceEnd:0,separationExtra:0},
+ medium:{label:"Moyen",spacing:285,gapStart:190,gapEnd:164,shiftMinStart:26,shiftMinEnd:82,shiftMaxStart:84,shiftMaxEnd:170,rampLength:28,gapHeightFraction:.34,shiftRangeCap:.49,shiftMinRatio:.68,challengeStart:null,challengeChanceStart:0,challengeChanceEnd:0,separationExtra:0},
+ hard:{label:"Difficile",spacing:278,gapStart:182,gapEnd:155,shiftMinStart:33,shiftMinEnd:94,shiftMaxStart:96,shiftMaxEnd:178,rampLength:26,gapHeightFraction:.34,shiftRangeCap:.60,shiftMinRatio:1,challengeStart:6,challengeChanceStart:.15,challengeChanceEnd:.43,separationExtra:4},
+ "very-hard":{label:"Très difficile",spacing:270,gapStart:174,gapEnd:144,shiftMinStart:40,shiftMinEnd:110,shiftMaxStart:108,shiftMaxEnd:190,rampLength:22,gapHeightFraction:.34,shiftRangeCap:.74,shiftMinRatio:1,challengeStart:4,challengeChanceStart:.40,challengeChanceEnd:.85,separationExtra:8}
+};
+var difficultyNames=Object.keys(difficultyPresets);
+var selectedDifficulty=saved("premier_vol_difficulty_v9","easy");
+if(difficultyNames.indexOf(selectedDifficulty)<0)selectedDifficulty="easy";
+var cfg=Object.assign({goal:5,speed:155,gravity:1080,impulse:-385},difficultyPresets[selectedDifficulty]);
 var rockOrdinal=0,previousGapCenter=null;
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record"),toast=document.getElementById("toast");
@@ -319,6 +332,12 @@ function skinButton(name){
  ' aria-label="'+labelOf(name)+(available?'':' verrouillé')+'">'+iconCanvas(name)+
  '<strong>'+labelOf(name)+(available?'':' 🔒')+'</strong></button>';
 }
+function difficultySelector(){
+ return '<div class="difficulty-picker"><span class="difficulty-label" id="difficulty-label">Difficulté</span>'+
+ '<div class="difficulty-options" role="group" aria-labelledby="difficulty-label">'+difficultyNames.map(function(name){
+  return '<button type="button" class="difficulty-choice" id="difficulty-'+name+'" aria-pressed="'+(selectedDifficulty===name)+'">'+difficultyPresets[name].label+'</button>';
+ }).join("")+'</div></div>';
+}
 function menu(){
  mode="menu";
  if(!isAvailable(skin))skin="dragon";
@@ -327,11 +346,17 @@ function menu(){
     "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
  var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
  '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- '<p class="muted">V9.2 · '+objective+'</p><button id="play">Décoller !</button>'+
+ difficultySelector()+'<p class="muted">V9.3 · '+objective+'</p><button id="play">Décoller !</button>'+
  '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
  show(html);paintSkinIcons();
  ["dragon","sirius","orion"].forEach(function(name){
   if(isAvailable(name))hook("choose-"+name,function(){skin=name;save("premier_vol_skin_v8",skin);menu()});
+ });
+ difficultyNames.forEach(function(name){
+  hook("difficulty-"+name,function(){
+   selectedDifficulty=name;Object.assign(cfg,difficultyPresets[name]);
+   save("premier_vol_difficulty_v9",name);menu();
+  });
  });
  hook("play",start);
  hook("v8-reset",function(){
@@ -381,7 +406,7 @@ function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function mix(a,b,t){return a+(b-a)*t}
 function obstacleGap(index,height){
  var difficulty=clamp(index/cfg.rampLength,0,1);
- return Math.min(mix(cfg.gapStart,cfg.gapEnd,difficulty),Math.max(138,height*.34));
+ return Math.min(mix(cfg.gapStart,cfg.gapEnd,difficulty),Math.max(138,height*cfg.gapHeightFraction));
 }
 function planObstacle(index,previous,width,height,longArt,random){
  // The course ramps with obstacle number, not score, so spawning ahead of
@@ -404,13 +429,13 @@ function planObstacle(index,previous,width,height,longArt,random){
   var up=from-min,down=max-from;
   // Select a deliberate climb or descent, adapting to the actual space
   // available in either direction (including short phone viewports).
-  var stepMax=Math.min(mix(cfg.shiftMaxStart,cfg.shiftMaxEnd,difficulty),range*.60,Math.max(up,down));
-  var stepMin=Math.min(mix(cfg.shiftMinStart,cfg.shiftMinEnd,difficulty),stepMax);
+  var stepMax=Math.min(mix(cfg.shiftMaxStart,cfg.shiftMaxEnd,difficulty),range*cfg.shiftRangeCap,Math.max(up,down));
+  var stepMin=Math.min(mix(cfg.shiftMinStart,cfg.shiftMinEnd,difficulty),stepMax*cfg.shiftMinRatio);
   // Later transitions often have no shared safe flying altitude. Merely
   // maintaining height through both gaps won't work: the player must climb
   // or descend. Limit the intended change to the available, reachable range.
-  if(index>=6&&random()<mix(.15,.43,difficulty)){
-   var separation=(obstacleGap(index-1,height)+gap)/2-2*bird.r+4;
+  if(cfg.challengeStart!==null&&index>=cfg.challengeStart&&random()<mix(cfg.challengeChanceStart,cfg.challengeChanceEnd,difficulty)){
+   var separation=(obstacleGap(index-1,height)+gap)/2-2*bird.r+cfg.separationExtra;
    stepMin=Math.min(stepMax,Math.max(stepMin,separation));
   }
   var direction=up<stepMin?1:down<stepMin?-1:random()<.5?-1:1;

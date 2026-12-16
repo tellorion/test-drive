@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="10.6">
+<meta name="game-version" content="10.7">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -589,7 +589,7 @@ function flap(){
    wingStartAngle=wingAngle;wingPhase=0;wingActive=true;queuedBeat=false;
  }
 }
-function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;syncFlightControls();show('<div style="font-size:48px">🌊</div><h1>Plouf !</h1><p>Tu as passé <strong>'+score+'</strong> obstacles.</p><p class="muted">✦ '+runCollected+' '+(runCollected===1?'objet ramassé':'objets ramassés')+'</p><button class="restart-action" id="again">↻ Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
+function gameover(){mode="over";if(score>record){record=score;save("premier_vol_record",record)}recordText.textContent="Record : "+record;syncFlightControls();show('<div style="font-size:48px">🌊</div><h1>Game over</h1><p>Tu as passé <strong>'+score+'</strong> obstacle'+(score>1?"s":"")+', '+(skin==="dragon"?"reptile inutile.":"chaton inutile.")+'</p><p class="muted">✦ '+runCollected+' '+(runCollected===1?'objet ramassé':'objets ramassés')+'</p><button class="restart-action" id="again">↻ Réessayer</button><button class="alt" id="home">Accueil</button>');hook("again",start);hook("home",menu)}
 
 function landForGift(){
  mode="arrival";syncFlightControls();arrivalTime=0;
@@ -603,7 +603,7 @@ function completeDiscovery(){
  mode="discovery";syncFlightControls();
  var title=found==="sirius"?"Sirius découvert !":"Orion retrouvé !";
  var story=found==="sirius"?"Paré à fusionner avec toi et te baver dessus.":
- "Il était bien caché sous le plaid rose";
+ "Il était bien caché sous le plaid rose.";
  show('<div class="card-rise discovery-card"><div class="reward-symbol">✦ Nouvelle rencontre ✦</div>'+
   '<h1>'+title+'</h1>'+iconCanvas(found,"reward-medal")+
   '<p>'+story+'</p>'+

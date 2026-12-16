@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="12.2">
+<meta name="game-version" content="12.3">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -115,7 +115,10 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 @keyframes completionArrives{from{opacity:0;transform:translate(-50%,-9px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 .scene-picker{margin:12px 0 9px}
 .scene-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;border:1px solid #d8c4a0;border-radius:14px;background:#f0e6d4}
-.panel .scene-choice{min-height:42px;padding:7px 5px;margin:0;border:1px solid transparent;border-radius:10px;background:transparent;color:#485252;font:700 clamp(12px,3.5vw,14px) Georgia,serif}
+.panel .scene-choice{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:5px 6px;margin:0;border:1px solid transparent;border-radius:10px;background:transparent;color:#485252;font:700 clamp(12px,3.5vw,14px) Georgia,serif;line-height:1.12;text-align:left}
+.scene-choice .scene-preview{display:block;flex:0 0 auto;width:clamp(34px,10vw,44px);height:clamp(34px,10vw,44px);border-radius:50%;border:1px solid #c4a77a;box-shadow:0 1px 5px #22293629}
+.scene-choice span{min-width:0}
+.panel .scene-choice[aria-pressed="true"] .scene-preview{border-color:#e4cf9f;}
 .panel .scene-choice[aria-pressed="true"]{color:#f6e9d1;border-color:#c4a77a;background:linear-gradient(145deg,#454953,#263344);box-shadow:0 2px 5px #22293629}
 .home-panel .skin-choices.four-skins{gap:4px;margin-top:16px}
 .home-panel .four-skins canvas{width:clamp(46px,16vw,76px);height:clamp(46px,16vw,76px)}
@@ -246,7 +249,7 @@ var pauseBtn=document.getElementById("pauseBtn"),skinQuick=document.getElementBy
    .then(function(r){if(!r.ok)throw Error("background HTTP "+r.status);return r.text()})
    .then(function(encoded){
      var picture=new Image();
-     picture.onload=function(){bgHiRes=picture};
+     picture.onload=function(){bgHiRes=picture;paintWorldIcons()};
      picture.onerror=function(){console.warn("Fond V7 invalide, ancien fond conservé")};
      picture.src="data:image/avif;base64,"+encoded.trim();
    })
@@ -617,13 +620,14 @@ function paintSkinIcons(){
 function paintWorldIcons(){
  var all=document.querySelectorAll("[data-scene-icon]");
  for(var i=0;i<all.length;i++){
-   var cx=all[i].getContext("2d");
+   var canvas=all[i],cx=canvas.getContext("2d"),cave=canvas.getAttribute("data-scene-icon")==="cave";
+   var image=cave?caveBackground:bgHiRes;
    cx.clearRect(0,0,148,148);cx.save();cx.beginPath();cx.arc(74,74,74,0,Math.PI*2);cx.clip();
-   cx.fillStyle="#17394b";cx.fillRect(0,0,148,148);
-   if(caveBackground){
-     var side=Math.min(caveBackground.width,caveBackground.height)*.95;
-     cx.translate(148,0);cx.scale(-1,1);
-     cx.drawImage(caveBackground,(caveBackground.width-side)/2,(caveBackground.height-side)*.26,side,side,0,0,148,148);
+   cx.fillStyle=cave?"#17394b":"#92b5c8";cx.fillRect(0,0,148,148);
+   if(image){
+     var side=Math.min(image.width,image.height)*.95;
+     if(cave){cx.translate(148,0);cx.scale(-1,1)}
+     cx.drawImage(image,(image.width-side)/2,(image.height-side)*(cave ? .26 : .8),side,side,0,0,148,148);
    }
    cx.restore();
  }
@@ -644,7 +648,7 @@ function sceneSelector(){
  if(!finalRewardClaimed)return "";
  return '<div class="scene-picker"><span class="difficulty-label">Décor</span><div class="scene-options" role="group" aria-label="Décor">'+
  [["coast","Les îles"],["cave","Monde caché"]].map(function(s){
-   return '<button type="button" class="scene-choice" id="scene-'+s[0]+'" aria-pressed="'+(selectedScene===s[0])+'">'+s[1]+'</button>'
+   return '<button type="button" class="scene-choice" id="scene-'+s[0]+'" aria-pressed="'+(selectedScene===s[0])+'"><canvas class="scene-preview" width="148" height="148" data-scene-icon="'+s[0]+'" aria-hidden="true"></canvas><span>'+s[1]+'</span></button>'
  }).join("")+'</div></div>';
 }
 function revealFinalReward(){
@@ -710,7 +714,7 @@ function menu(){
  difficultySelector()+sceneSelector()+'<p class="muted">'+objective+'</p><button id="play">Décoller !</button>'+
  '<button class="achievement-link" id="achievements">Succès · '+unlockedAchievements().length+' / 16</button>'+
  '<p class="reset-row"><button id="v8-reset" type="button">Réinitialiser la progression</button></p>'+(developerMode?'<button id="dev-complete">Mode développeur · Débloquer les 16 succès</button>':'');
- show(html);panel.classList.add("home-panel");paintSkinIcons();
+ show(html);panel.classList.add("home-panel");paintSkinIcons();paintWorldIcons();
  availableSkins.forEach(function(name){
   hook("choose-"+name,function(){skin=name;save("premier_vol_skin_v8",skin);menu()});
  });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
-<title>Premier vol — V9.3 (test)</title>
+<title>Premier vol — V9.4 (test)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -64,7 +64,7 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 @media(prefers-reduced-motion:reduce){.treasure,.card-rise{animation:none}}
 
 /* V8: the three characters are selected only before flight. */
-.skin-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,3vw,20px);margin:18px 0 13px;align-items:start}
+.skin-choices{display:grid;grid-template-columns:repeat(var(--skin-count,3),minmax(0,1fr));gap:clamp(8px,3vw,20px);margin:18px 0 13px;align-items:start}
 .panel .skin-choice{min-width:0;min-height:0;border:0;border-radius:12px;margin:0;padding:4px 0 8px;color:#29434a;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;box-shadow:none;font-size:14px;font-family:Georgia,serif;touch-action:manipulation}
 .skin-choice.selected canvas{outline:none}.skin-choice.selected strong{color:#a5793f;font-weight:800}.skin-choice:focus-visible{outline:2px solid #bb9d65;outline-offset:3px}
 .skin-choice:disabled{opacity:.52;filter:grayscale(.7)}
@@ -251,6 +251,16 @@ fetch("assets/v8-cat-atlas.b64?v=8")
    im.src="data:image/avif;base64,"+b64.trim();
  }).catch(function(e){console.warn("V8 cat art unavailable",e)});
 
+// V9.4: a personalized sofa for the reward landing, loaded once.
+var couchArt=null;
+fetch("assets/v9.4-couch-webp.b64?v=9.4")
+ .then(function(r){if(!r.ok)throw Error("sofa HTTP "+r.status);return r.text()})
+ .then(function(encoded){
+   var image=new Image();
+   image.onload=function(){couchArt=image};
+   image.src="data:image/webp;base64,"+encoded.trim();
+ }).catch(function(e){console.warn("Illustration du canapé indisponible",e)});
+
 function saved(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function save(k,v){try{localStorage.setItem(k,String(v))}catch(e){}}
 var W=390,H=740,last=0,t=0,mode="menu",score=0,record=Number(saved("premier_vol_record","0")),siriusUnlocked=saved("premier_vol_sirius_v8","0")==="1",orionUnlocked=saved("premier_vol_orion_v8","0")==="1",skin=saved("premier_vol_skin_v8","dragon"),catAtlas=null,catRig81=null,catRigClean=null,catBodies86=null,catWingClean=null,catBodies85=null,rocks=[],invincible=0,wingKick=0,wingPhase=1,wingActive=false,wingAngle=-0.35,wingStartAngle=-0.35,wingLayer=null,bodyLayer=null,arrivalTime=0,arrivalStartX=0,arrivalStartY=0,replayReward=false,bgHiRes=null,cliffHiRes=null,cliffOriginal=null,cliffLong=null,dragonHiRes=null,dragonRigHiRes=null,tapParticles=[],toastUntil=0,queuedBeat=false,visualTapElapsed=.095,visualTapOffset=0,visualTapDerivative=0,visualTapStartOffset=0,visualTapStartDerivative=0;
@@ -327,10 +337,9 @@ function paintSkinIcons(){
  }
 }
 function skinButton(name){
- var available=isAvailable(name);
- return '<button class="skin-choice'+(skin===name?" selected":"")+'" id="choose-'+name+'" '+(available?'':'disabled')+
- ' aria-label="'+labelOf(name)+(available?'':' verrouillé')+'">'+iconCanvas(name)+
- '<strong>'+labelOf(name)+(available?'':' 🔒')+'</strong></button>';
+ return '<button class="skin-choice'+(skin===name?" selected":"")+'" id="choose-'+name+'"'+
+ ' aria-label="'+labelOf(name)+'">'+iconCanvas(name)+
+ '<strong>'+labelOf(name)+'</strong></button>';
 }
 function difficultySelector(){
  return '<div class="difficulty-picker"><span class="difficulty-label" id="difficulty-label">Difficulté</span>'+
@@ -342,15 +351,18 @@ function menu(){
  mode="menu";
  if(!isAvailable(skin))skin="dragon";
  cfg.goal=nextGoal();syncFlightControls();
- var objective=!siriusUnlocked?"Objectif : 5 passages pour trouver Sirius.":!orionUnlocked?
-    "Objectif : 10 passages pour retrouver Orion.":"Les deux amis sont réunis ! Vol libre et record.";
- var html='<h1>Premier vol</h1><p>Choisis ton compagnon avant le décollage.</p>'+
- '<div class="skin-choices">'+skinButton("dragon")+skinButton("sirius")+skinButton("orion")+'</div>'+
- difficultySelector()+'<p class="muted">V9.3 · '+objective+'</p><button id="play">Décoller !</button>'+
- '<p><button id="v8-reset" type="button">Réinitialiser les découvertes (test)</button></p>';
+ // Keep the surprises secret: undiscovered characters do not even appear
+ // in the menu, and the objective only states the flight target.
+ var availableSkins=["dragon","sirius","orion"].filter(isAvailable);
+ var objective=cfg.goal?"Objectif : "+cfg.goal+" passages.":"Vol libre.";
+ var instruction=availableSkins.length===1?"Touche l’écran pour battre des ailes.":"Choisis ton compagnon avant le décollage.";
+ var html='<h1>Premier vol</h1><p>'+instruction+'</p>'+
+ '<div class="skin-choices" style="--skin-count:'+availableSkins.length+'">'+availableSkins.map(skinButton).join("")+'</div>'+
+ difficultySelector()+'<p class="muted">V9.4 · '+objective+'</p><button id="play">Décoller !</button>'+
+ '<p><button id="v8-reset" type="button">Réinitialiser la progression (test)</button></p>';
  show(html);paintSkinIcons();
- ["dragon","sirius","orion"].forEach(function(name){
-  if(isAvailable(name))hook("choose-"+name,function(){skin=name;save("premier_vol_skin_v8",skin);menu()});
+ availableSkins.forEach(function(name){
+  hook("choose-"+name,function(){skin=name;save("premier_vol_skin_v8",skin);menu()});
  });
  difficultyNames.forEach(function(name){
   hook("difficulty-"+name,function(){
@@ -360,7 +372,7 @@ function menu(){
  });
  hook("play",start);
  hook("v8-reset",function(){
-   if(!window.confirm("Recommencer les deux découvertes de la V8 ?"))return;
+   if(!window.confirm("Recommencer depuis le début ?"))return;
    siriusUnlocked=false;orionUnlocked=false;skin="dragon";
    save("premier_vol_sirius_v8",0);save("premier_vol_orion_v8",0);save("premier_vol_skin_v8",skin);menu();
  });
@@ -486,7 +498,7 @@ function moveWings(dt){
  }
 }
 function tick(dt){t+=dt;advanceVisualTap(dt);updatePolish(dt);moveWings(dt);wingKick=Math.max(0,wingKick-dt*3.9);
-if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.55)completeDiscovery();return}
+if(mode==="arrival"){arrivalTime+=dt;if(arrivalTime>=1.9)completeDiscovery();return}
 if(mode!=="play")return;invincible=Math.max(0,invincible-dt);
 // Exact constant-acceleration step: the same flight arc at 30/60/120 fps.
 bird.y+=bird.dy*dt+.5*cfg.gravity*dt*dt;bird.dy+=cfg.gravity*dt;
@@ -1218,8 +1230,19 @@ function drawSelectedDragon(x,y){
 
 function drawLanding(){
  var v=Math.min(1,arrivalTime/1.5),ease=v*v*(3-2*v);
- // Playful destination: a floating piece of the cats' familiar gray couch.
- var x=W*.60,y=H*.75,scale=Math.min(1.25,W/325);
+ // A smaller landing couch glides into view before the dragon reaches it.
+ var couchEase=1-Math.pow(1-Math.min(1,arrivalTime/.52),3);
+ var couchX=W*.61,y=H*.75,scale=Math.min(.82,W/530);
+ var x=mix(W+145,couchX,couchEase);
+ var seatX=couchX-34*scale,seatY=y-13*scale-(skin==="dragon"?33:28);
+ if(couchArt){
+   var width=Math.min(205,W*.52),height=width*couchArt.height/couchArt.width;
+   var top=y+height*.32-height;
+   g.drawImage(couchArt,x-width/2,top,width,height);
+   // The middle cushion is left clear between the blanket and pillows.
+   seatX=couchX-width*.12;
+   seatY=top+height*.61-(skin==="dragon"?30:25);
+ }else{
  g.save();g.translate(x,y);g.scale(scale,scale);
  g.fillStyle="rgba(14,28,40,.25)";g.beginPath();g.ellipse(0,58,139,17,0,0,Math.PI*2);g.fill();
  g.fillStyle="#44494b";g.beginPath();g.roundRect(-120,-54,240,105,23);g.fill();
@@ -1227,12 +1250,14 @@ function drawLanding(){
  g.fillStyle="#777d80";g.beginPath();g.roundRect(-123,-13,246,53,16);g.fill();
  g.fillStyle="#929899";g.beginPath();g.roundRect(-112,-13,111,49,12);g.roundRect(5,-13,109,49,12);g.fill();
  g.fillStyle="#858889";g.beginPath();g.roundRect(-133,-35,31,78,13);g.roundRect(102,-35,31,78,13);g.fill();
- // Orion's hiding place: a loose pink fleece blanket.
+ // A loose pink fleece blanket.
  g.fillStyle="#d58692";g.beginPath();g.moveTo(23,-33);g.quadraticCurveTo(68,-62,103,-27);
  g.lineTo(115,24);g.quadraticCurveTo(79,14,66,35);g.lineTo(32,25);g.closePath();g.fill();
  g.strokeStyle="#eda9b0";g.lineWidth=4;g.beginPath();g.moveTo(37,-29);g.quadraticCurveTo(75,-43,96,-20);g.stroke();
  g.restore();
- drawSelectedDragon(bird.x+(W*.45-bird.x)*ease,bird.y+(H*.67-bird.y)*ease);
+ }
+ // Aim for the seat rather than stopping in the air above the couch.
+ drawSelectedDragon(mix(arrivalStartX,seatX,ease),mix(arrivalStartY,seatY,ease));
 }
 function drawIllustrated(){
  // Cover-crop the original painting; never stretch the landscape.
@@ -1290,7 +1315,8 @@ function draw(){
   g.fillStyle="#ffffff12";g.fillRect(p.x+11,0,8,Math.max(0,p.top-2));g.fillRect(p.x+11,p.bottom+24,8,Math.max(0,H-p.bottom-24));
  }
  if(mode==="play")drawFlapParticles();
- if(mode==="menu"){if(skin==="dragon")dragon(W*.5,H*.43,"dragon");else drawCatAt(W*.5,H*.43,skin)}else drawSelectedDragon(bird.x,bird.y);
+ if(mode==="arrival"||mode==="discovery")drawLanding();
+ else if(mode==="menu"){if(skin==="dragon")dragon(W*.5,H*.43,"dragon");else drawCatAt(W*.5,H*.43,skin)}else drawSelectedDragon(bird.x,bird.y);
 }
 function loop(now){var dt=Math.min((now-last)/1000||0,.035);last=now;tick(dt);draw();requestAnimationFrame(loop)}
 c.addEventListener("pointerdown",function(e){e.preventDefault();flap()});

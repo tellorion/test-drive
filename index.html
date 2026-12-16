@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="10.7">
+<meta name="game-version" content="10.8">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -379,15 +379,18 @@ function collectibleKind(){
 }
 function planCollectible(a,b,random){
  // Interpolate the top and bottom of the two openings at the chosen x.
- // Stay near the middle of the interval, clear of both illustrated cliffs.
- var u=mix(.43,.57,random()),gapTop=mix(a.top,b.top,u),gapBottom=mix(a.bottom,b.bottom,u);
+ // Vary the horizontal position a little while keeping clear of both cliffs.
+ var u=mix(.39,.61,random()),gapTop=mix(a.top,b.top,u),gapBottom=mix(a.bottom,b.bottom,u);
  var gap=gapBottom-gapTop,margin=gap*.20;
- var low=Math.max(15+bird.r+5,gapTop-margin+bird.r);
- var high=Math.min(H-66-bird.r-5,gapBottom+margin-bird.r);
+ var low=Math.max(15+bird.r+5,gapTop-margin);
+ var high=Math.min(H-66-bird.r-5,gapBottom+margin);
  if(high<low)low=high=clamp((gapTop+gapBottom)/2,40,Math.max(40,H-95));
- // Triangular sampling favors the central flight corridor without removing
- // the occasional more daring pickup near its edges.
- var v=(random()+random())/2;
+ // About 70% of pickups hug either the upper or lower edge of the
+ // extended corridor. The remaining 30% give the player a little respite.
+ // The original generous pickup hitbox is unchanged.
+ var roll=random(),q=random();
+ var edge=.045+.18*(q<.5?2*q:2*(q-.5));
+ var v=roll<.30?mix(.20,.80,q):(q<.5?edge:1-edge);
  return {x:mix(a.x+32,b.x+32,u),y:mix(low,high,v),kind:collectibleKind(),phase:random()*Math.PI*2};
 }
 function resetCollectibles(){

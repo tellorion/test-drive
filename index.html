@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="10.5">
+<meta name="game-version" content="10.6">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -106,7 +106,7 @@ button{font:inherit;font-weight:750;border:0;border-radius:22px;min-height:45px;
 <div id="hud" aria-label="Contrôles du vol">
  <button id="pauseBtn" class="ui-plaque" type="button" aria-label="Mettre en pause" hidden>Ⅱ</button>
  <div id="titlePlaque" class="ui-plaque"><span class="flourish">❧</span><canvas id="hudSkinPortrait" width="148" height="148" data-skin-icon="dragon" aria-hidden="true"></canvas><span>Premier vol</span><span class="flourish">❧</span></div>
- <div id="progressPlaque" class="ui-plaque"><span id="score">⚑ 0 / 8</span><span id="record">Record : 0</span><span id="collectCount" class="ui-plaque" hidden>✦ 0</span></div>
+ <div id="progressPlaque" class="ui-plaque"><span id="score">⚑ 0 / 15</span><span id="record">Record : 0</span><span id="collectCount" class="ui-plaque" hidden>✦ 0</span></div>
 </div>
 <button id="skinQuick" class="ui-plaque" type="button" aria-label="Changer de dragon" disabled hidden><span class="skin-medallion" id="skinGlyph">🐉</span><span id="skinLabel">Dragon à débloquer</span></button>
 <div id="help">Touchez l'écran pour battre des ailes</div><div id="toast" role="status" aria-live="polite"></div>
@@ -125,7 +125,8 @@ var difficultyPresets={
 var difficultyNames=Object.keys(difficultyPresets);
 var selectedDifficulty=saved("premier_vol_difficulty_v9","easy");
 if(difficultyNames.indexOf(selectedDifficulty)<0)selectedDifficulty="easy";
-var cfg=Object.assign({goal:5,speed:155,gravity:1080,impulse:-385},difficultyPresets[selectedDifficulty]);
+var discoveryGoals={sirius:15,orion:30};
+var cfg=Object.assign({goal:discoveryGoals.sirius,speed:155,gravity:1080,impulse:-385},difficultyPresets[selectedDifficulty]);
 var rockOrdinal=0,previousGapCenter=null;
 var c=document.getElementById("game"),g=c.getContext("2d"),overlay=document.getElementById("overlay"),panel=document.getElementById("panel");
 var scoreText=document.getElementById("score"),recordText=document.getElementById("record"),toast=document.getElementById("toast");
@@ -496,7 +497,7 @@ function drawFlapParticles(){
  g.restore();
 }
 
-function nextGoal(){return !siriusUnlocked?5:!orionUnlocked?10:0}
+function nextGoal(){return !siriusUnlocked?discoveryGoals.sirius:!orionUnlocked?discoveryGoals.orion:0}
 function isAvailable(name){return name==="dragon"||name==="sirius"&&siriusUnlocked||name==="orion"&&orionUnlocked}
 function labelOf(name){return {dragon:"Krokmou",sirius:"Sirius",orion:"Orion"}[name]||"Krokmou"}
 function scoreLabel(){return "⚑ "+score+(cfg.goal?" / "+cfg.goal:" · libre")}
@@ -595,7 +596,7 @@ function landForGift(){
  arrivalStartX=bird.x;arrivalStartY=bird.y;bird.dy=0;
 }
 function completeDiscovery(){
- var found=cfg.goal===5?"sirius":"orion";
+ var found=cfg.goal===discoveryGoals.sirius?"sirius":"orion";
  if(found==="sirius"){siriusUnlocked=true;save("premier_vol_sirius_v8",1)}
  else{orionUnlocked=true;save("premier_vol_orion_v8",1)}
  // The run ENDS here; there is no option to continue through the obstacle course.

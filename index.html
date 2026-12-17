@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="12.7">
+<meta name="game-version" content="12.8">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -906,7 +906,10 @@ while(rocks[rocks.length-1].x<previewEdge)
  newRock(rocks[rocks.length-1].x+cfg.spacing);
 for(var i=0;i<rocks.length;i++){var p=rocks[i];p.x-=cfg.speed*dt;
 if(!p.passed&&p.x+64<bird.x){p.passed=true;score++;notePassage();scoreText.textContent=scoreLabel();if(cfg.goal&&score===cfg.goal-1)showToast("Encore un passage !");if(cfg.goal&&score>=cfg.goal){landForGift();return}}
-if(invincible<=0&&bird.x+bird.r>p.x&&bird.x-bird.r<p.x+64&&(bird.y-bird.r<p.top||bird.y+bird.r>p.bottom)){gameover();return}}
+// Only the white companion has a slightly tighter collision circle.
+ // Course generation and collectible forgiveness continue using bird.r.
+var collisionRadius=skin==="white"?17:bird.r;
+if(invincible<=0&&bird.x+collisionRadius>p.x&&bird.x-collisionRadius<p.x+64&&(bird.y-collisionRadius<p.top||bird.y+collisionRadius>p.bottom)){gameover();return}}
 stepCollectibles(dt);rocks=rocks.filter(function(p){return p.x>-90});if(bird.y>H-66||bird.y<15)gameover()}
 function rect(x,y,w,h,color,r){g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r||0);g.fill()}
 
@@ -1636,7 +1639,9 @@ function drawWhiteDragon(x,y){
    // Keep the same small flight silhouette until the bonus image decodes.
    g.save();g.filter="brightness(2.4) saturate(.2)";if(artReady||dragonRigHiRes||dragonHiRes){g.translate(x-bird.x,y-bird.y);drawSmoothDragon()}else dragon(x,y,"dragon");g.restore();return;
  }
- var w=Math.min(160,Math.max(137,W*.39)),h=w*122/480;
+ // Furie Éclair uses more of her source cell than Krokmou does.
+ // Uniformly scale the whole rig, including both wing and shoulder hinge.
+ var w=Math.min(160,Math.max(137,W*.39))*.84,h=w*122/480;
  var px=x-w*.57,py=y+visualTapOffset-h*.55;
  var wingW=w*.84,wingH=wingW*136/480;
  g.save();g.translate(px+w*.66,py+h*.36);g.rotate(wingAngle+.35);

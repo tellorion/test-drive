@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="12.3">
+<meta name="game-version" content="12.4">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -354,16 +354,16 @@ var bonusArtRequested=false;
 function loadBonusArt(){
  if(bonusArtRequested)return;
  bonusArtRequested=true;
- function load(path,ready){
+ function load(path,ready,fallback){
    fetch(path).then(function(res){if(!res.ok)throw Error("Bonus HTTP "+res.status);return res.text()})
     .then(function(encoded){var img=new Image();img.onload=function(){ready(img)};
-      img.onerror=function(){console.warn("Illustration bonus invalide",path);bonusArtRequested=false};
+      img.onerror=function(){console.warn("Illustration bonus invalide",path);if(fallback)load(fallback,ready);else bonusArtRequested=false};
       img.src="data:image/webp;base64,"+encoded.trim()
-    }).catch(function(err){console.warn("Illustration bonus indisponible",err);bonusArtRequested=false});
+    }).catch(function(err){console.warn("Illustration bonus indisponible",err);if(fallback)load(fallback,ready);else bonusArtRequested=false});
  }
  load("assets/v12-white-dragon-webp.b64",function(img){whiteDragonRig=img;paintSkinIcons()});
  load("assets/v12-hidden-world-webp.b64",function(img){caveBackground=img;paintWorldIcons()});
- load("assets/v12-cave-cliffs-webp.b64",function(img){caveCliffs=img});
+ load("assets/v12.4-cave-cliffs-webp.b64",function(img){caveCliffs=img},"assets/v12-cave-cliffs-webp.b64");
 }
 var achievementKey="premier_vol_achievements_v10";
 var achievementStats=loadAchievementStats();
@@ -1095,9 +1095,11 @@ function drawLongRock(p,image){
  var cx=p.x+32;
  var topVariant=variant%2;
  var bottomVariant=Math.floor(variant/2)%2;
- g.drawImage(image,topVariant*280,0,280,1450,
+ // Higher-resolution atlases use the same 2×2 layout and destination size.
+ var tileW=image.width/2,tileH=image.height/2;
+ g.drawImage(image,topVariant*tileW,0,tileW,tileH,
     cx-width/2,p.top-height,width,height);
- g.drawImage(image,bottomVariant*280,1450,280,1450,
+ g.drawImage(image,bottomVariant*tileW,tileH,tileW,tileH,
     cx-width/2,p.bottom,width,height);
 }
 function drawIllustratedRock(p){

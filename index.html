@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#c7e0df">
 <title>Premier vol</title>
-<meta name="game-version" content="12.4">
+<meta name="game-version" content="12.5">
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:ui-rounded,system-ui,-apple-system,sans-serif;color:#264047;background:#d8e8e4;touch-action:none}#game{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;touch-action:none}
 /* V7.5: reference-inspired slate-and-gold flight controls. */
@@ -369,9 +369,9 @@ var achievementKey="premier_vol_achievements_v10";
 var achievementStats=loadAchievementStats();
 var achievementRows=[
  {label:"Passages en un vol",mark:"⚑",stat:"distance",goals:[5,20,40,60],names:["Premier vol","Explorateur","Haut vol","As du ciel"]},
- {label:"Objets ramassés au total",mark:"✦",stat:"total",goals:[20,50,100,200],names:["Curieux","Chasseur","Collectionneur","Trésor"]},
+ {label:"Objets ramassés au total",mark:"✦",stat:"total",goals:[20,50,100,200],names:["Curieux","Chasseur","Collectionneur","Roi du pétrole"]},
  {label:"Objets consécutifs",mark:"◆",stat:"streak",goals:[5,10,15,20],names:["Élan","Belle série","Sans faute","En rafale"]},
- {label:"Défis de difficulté",mark:"★",stat:"difficulty",modes:["medium","hard","very-hard","very-hard"],goals:[20,20,20,40],names:["Moyen","Difficile","Très difficile","Très difficile +"]}
+ {label:"Défis de difficulté",mark:"★",stat:"difficulty",modes:["medium","hard","very-hard","very-hard"],goals:[20,20,20,40],names:["Moyen","Difficile","Très difficile","Très difficile"]}
 ];
 function loadAchievementStats(){
  var clean={distance:Math.max(0,record||0),total:0,streak:0,difficulty:{easy:0,medium:0,hard:0,"very-hard":0}};
@@ -389,7 +389,7 @@ function achievementValue(row,i){
 function unlockedAchievements(){
  var unlocked=[];
  achievementRows.forEach(function(row){row.goals.forEach(function(goal,i){
-   if(achievementValue(row,i)>=goal)unlocked.push(row.names[i]);
+   if(achievementValue(row,i)>=goal)unlocked.push({id:row.stat+":"+i,name:row.names[i]});
  })});
  return unlocked;
 }
@@ -403,10 +403,10 @@ function hideCompletion(){completionUntil=0;completionBanner.hidden=true}
 function changeAchievements(change){
  var before=unlockedAchievements();
  change();save(achievementKey,JSON.stringify(achievementStats));
- var after=unlockedAchievements(),earned=after.filter(function(name){return before.indexOf(name)<0});
+ var after=unlockedAchievements(),earned=after.filter(function(item){return !before.some(function(old){return old.id===item.id})});
  if(mode==="play"&&before.length<16&&after.length===16&&!finalRewardClaimed){
    toast.classList.remove("visible");toastUntil=0;announceCompletion();
- }else if(earned.length&&mode==="play")showToast(earned.length===1?"Succès : "+earned[0]+" !":"+"+earned.length+" succès !");
+ }else if(earned.length&&mode==="play")showToast(earned.length===1?"Succès : "+earned[0].name+" !":"+"+earned.length+" succès !");
 }
 function notePassage(){
  changeAchievements(function(){
